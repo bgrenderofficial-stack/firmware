@@ -1,5 +1,10 @@
 #include "core/powerSave.h"
 #include <interface.h>
+#include "hal/inputs/buttons.h"
+
+static DeviceButtons buttonsCfg() {
+    return DeviceButtons{-1, -1, UP_BTN, DW_BTN, SEL_BTN, BACK_BTN, true};
+}
 
 /***************************************************************************************
 ** Function name: _setup_gpio()
@@ -23,8 +28,8 @@ void _setup_gpio() {
                                                             (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, (gpio_num_t)10, (gpio_num_t)9, GPIO_NUM_NC
                                                                 }; // sck,miso,mosi,cs,gdo0,gdo2
 
-                                                                    bruceConfig.startupApp = "WebUI";
-                                                                    }
+    hal_buttons_init(buttonsCfg(), 6);
+}
 
                                                                     /*********************************************************************
                                                                     ** Function: setBrightness
@@ -37,7 +42,7 @@ void _setup_gpio() {
                                                                     ** Function: InputHandler
                                                                     ** Handles the variables PrevPress, NextPress, SelPress, AnyKeyPress and EscPress
                                                                     **********************************************************************/
-                                                                    void InputHandler(void) {}
+                                                                    void InputHandler(void) { hal_buttons_poll_6(buttonsCfg()); }
 
                                                                     /*********************************************************************
                                                                     ** Function: powerOff
