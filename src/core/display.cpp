@@ -612,6 +612,7 @@ int loopOptions(
     }
     if (index >= options.size()) index = 0;
     bool firstRender = true;
+    int lastRenderedIndex = index;
     unsigned long menuOpenTs =
         0; // timestamp when this menu was first rendered (per-invocation, not shared across nested menus)
 #if defined(HAS_TOUCH)
@@ -649,7 +650,7 @@ int loopOptions(
                 renderedByLambda = options[index].hover(options[index].hoverPointer, true);
 
             if (!renderedByLambda) {
-                if (menuType == MENU_TYPE_SUBMENU) drawSubmenu(index, options, subText);
+                if (menuType == MENU_TYPE_SUBMENU) drawSubmenu(index, options, subText, lastRenderedIndex);
                 else
                     coord = drawOptions(
                         index,
@@ -662,6 +663,7 @@ int loopOptions(
                         compact
                     );
             }
+            lastRenderedIndex = index;
             if (firstRender) menuOpenTs = millis();
             firstRender = false;
             redraw = false;
@@ -1149,124 +1151,105 @@ Opt_Coord drawOptions(
 ** Function name: drawSubmenu
 ** Description:   Função para desenhar e mostrar as opçoes de contexto
 ***************************************************************************************/
-void drawSubmenu(int index, std::vector<Option> &options, const char *title) {
-    drawStatusBar();
+void drawSubmenu(int index, std::vector<Option> &options, const char *title, int previousIndex) {
+    if (options.empty()) return;
     int menuSize = options.size();
-    tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-    tft.setTextSize(FP);
-    tft.drawPixel(0, 0, 0);
-    tft.fillRect(
-        BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-        STATUS_BAR_HEIGHT,
-        tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-        LH * FP,
-        bruceConfig.bgColor
-    );
-    tft.drawString(title, BORDER_PAD_X, STATUS_BAR_HEIGHT);
+    if (index < 0 || index >= menuSize) index = 0;
 
-    int selectedTextSize = options[index].label.length() <= tftWidth / (LW * FG) - 1 ? FG : FM;
-    int selectedTextH = selectedTextSize * LH;
-    int neighborTextH = FM * LH;
-    int rowGap = FP * (LH / 2);
-    int rowPitch = FG * LH + rowGap;
-    int rowClearH = FG * LH + rowGap;
-
-    // Keep the title row intact and center the selected option in the remaining content area.
-    int contentTop = STATUS_BAR_HEIGHT + LH * FP + 4;
-    int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - 1;
-    int middle = contentTop + (contentBottom - contentTop) / 2;
-
-    tft.fillRect(
-        BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-        contentTop,
-        tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-        contentBottom - contentTop,
-        bruceConfig.bgColor
-    );
-
-    int spaceAbove = middle - contentTop - neighborTextH / 2;
-    int spaceBelow = contentBottom - middle - neighborTextH / 2;
-    int neighborSpaceEachSide = spaceAbove < spaceBelow ? spaceAbove : spaceBelow;
-    int maxNeighbors = neighborSpaceEachSide > 0 ? neighborSpaceEachSide / rowPitch : 0;
-    int maxByList = (menuSize - 1) / 2;
-    int neighbors = maxNeighbors < maxByList ? maxNeighbors : maxByList;
-    if (neighbors < 0) neighbors = 0;
-
-    tft.setTextSize(FM);
-    for (int k = neighbors; k >= 1; k--) {
-        int idx = ((index - k) % menuSize + menuSize) % menuSize;
-        int itemCenterY = middle - k * rowPitch;
-        int y = itemCenterY - neighborTextH / 2;
-        tft.setTextColor(options[idx].enabled ? bruceConfig.secColor : TFT_DARKGREY);
-        tft.fillRect(
-            BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-            itemCenterY - rowClearH / 2,
-            tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-            rowClearH,
-            bruceConfig.bgColor
-        );
-        tft.drawCentreString(options[idx].label, tftWidth / 2, y, SMOOTH_FONT);
+    int direction = 0;
+    if (previousIndex >= 0 && previousIndex < menuSize && previousIndex != index) {
+        if ((previousIndex + 1) % menuSize == index) direction = 1;
+        else if ((index + 1) % menuSize == previousIndex) direction = -1;
     }
 
-    // Selected item
-    tft.setTextSize(selectedTextSize);
-    tft.setTextColor(options[index].enabled ? bruceConfig.priColor : TFT_DARKGREY);
-    tft.fillRect(
-        BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-        middle - rowClearH / 2,
-        tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-        rowClearH,
-        bruceConfig.bgColor
-    );
-    tft.drawCentreString(options[index].label, tftWidth / 2, middle - selectedTextH / 2, SMOOTH_FONT);
-    tft.drawFastHLine(
-        tftWidth / 2 - strlen(options[index].label.c_str()) * selectedTextSize * LW / 2,
-        middle + selectedTextH / 2 + 1,
-        strlen(options[index].label.c_str()) * selectedTextSize * LW,
-        bruceConfig.priColor
-    );
-
-    tft.setTextSize(FM);
-    for (int k = 1; k <= neighbors; k++) {
-        int idx = (index + k) % menuSize;
-        int itemCenterY = middle + k * rowPitch;
-        int y = itemCenterY - neighborTextH / 2;
-        tft.setTextColor(options[idx].enabled ? bruceConfig.secColor : TFT_DARKGREY);
+    auto drawFrame = [&](float progress) {
+        drawStatusBar();
+        tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+        tft.setTextSize(FP);
+        tft.drawPixel(0, 0, 0);
         tft.fillRect(
             BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
-            itemCenterY - rowClearH / 2,
+            STATUS_BAR_HEIGHT,
             tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
-            rowClearH,
+            LH * FP,
             bruceConfig.bgColor
         );
-        tft.drawCentreString(options[idx].label, tftWidth / 2, y, SMOOTH_FONT);
-    }
+        tft.drawString(title, BORDER_PAD_X, STATUS_BAR_HEIGHT);
 
-    tft.fillRect(
-        tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE,
-        0,
-        BORDER_OFFSET_FROM_SCREEN_EDGE,
-        tftHeight,
-        bruceConfig.bgColor
-    );
-    tft.fillRect(
-        tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE,
-        index * tftHeight / menuSize,
-        BORDER_OFFSET_FROM_SCREEN_EDGE,
-        tftHeight / menuSize,
-        bruceConfig.priColor
-    );
+        int contentTop = STATUS_BAR_HEIGHT + LH * FP + 4;
+        int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - 1;
+        int middle = contentTop + (contentBottom - contentTop) / 2;
+        tft.fillRect(
+            BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
+            contentTop,
+            tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1),
+            contentBottom - contentTop,
+            bruceConfig.bgColor
+        );
+
+        int rowPitch = max(1, (contentBottom - contentTop) / 3);
+        for (int slot = -1; slot <= 1; slot++) {
+            int idx = (index + slot + menuSize) % menuSize;
+            float rowPosition = slot + direction * (1.0f - progress);
+            int itemCenterY = middle + (int)(rowPosition * rowPitch);
+            bool selected = rowPosition > -0.5f && rowPosition < 0.5f;
+            int textSize = selected && options[idx].label.length() <= tftWidth / (LW * FG) - 1 ? FG : FM;
+            int textHeight = textSize * LH;
+            if (itemCenterY + textHeight / 2 < contentTop || itemCenterY - textHeight / 2 > contentBottom)
+                continue;
+
+            tft.setTextSize(textSize);
+            tft.setTextColor(
+                !options[idx].enabled ? TFT_DARKGREY : selected ? bruceConfig.priColor : bruceConfig.secColor
+            );
+            tft.drawCentreString(options[idx].label, tftWidth / 2, itemCenterY - textHeight / 2, SMOOTH_FONT);
+            if (selected) {
+                int textWidth = min(
+                    (int)options[idx].label.length() * textSize * LW,
+                    tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1)
+                );
+                tft.drawFastHLine(
+                    tftWidth / 2 - textWidth / 2, itemCenterY + textHeight / 2 + 1, textWidth, bruceConfig.priColor
+                );
+            }
+        }
+
+        tft.fillRect(
+            tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE,
+            0,
+            BORDER_OFFSET_FROM_SCREEN_EDGE,
+            tftHeight,
+            bruceConfig.bgColor
+        );
+        tft.fillRect(
+            tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE,
+            index * tftHeight / menuSize,
+            BORDER_OFFSET_FROM_SCREEN_EDGE,
+            tftHeight / menuSize,
+            bruceConfig.priColor
+        );
 
 #if defined(HAS_TOUCH)
-    tft.setTextColor(getColorVariation(bruceConfig.priColor), bruceConfig.bgColor);
-    // Top-right, matching the "[ x ]" loopOptions()/drawOptions() draw for regular lists, and matching
-    // where touchHeatMap() (utils.cpp) now maps the EscPress zone.
-    int escW = 5 * LW * FM + 4;
-    tft.drawString(
-        "[ x ]", tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - 2 - escW, BORDER_OFFSET_FROM_SCREEN_EDGE + 2, 1
-    );
-    TouchFooter();
+        tft.setTextColor(getColorVariation(bruceConfig.priColor), bruceConfig.bgColor);
+        int escW = 5 * LW * FM + 4;
+        tft.drawString(
+            "[ x ]", tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - 2 - escW, BORDER_OFFSET_FROM_SCREEN_EDGE + 2, 1
+        );
+        TouchFooter();
 #endif
+    };
+
+    if (direction == 0) {
+        drawFrame(1.0f);
+        return;
+    }
+
+    const int animationFrames = 10;
+    for (int frame = 0; frame <= animationFrames; frame++) {
+        float time = (float)frame / animationFrames;
+        drawFrame(1.0f - (1.0f - time) * (1.0f - time));
+        if (frame < animationFrames) delay(14);
+    }
 }
 
 void drawStatusBar() {
@@ -1302,7 +1285,7 @@ void drawStatusBar() {
         tft.print(timeStr);
     } else {
         setTftDisplay(BORDER_PAD_X, BORDER_PAD_X, bruceConfig.priColor, FP, bruceConfig.bgColor);
-        tft.print("BRUCE " + String(BRUCE_VERSION));
+        tft.print("RADZ STECU");
     }
 
     int iconCount = 0;

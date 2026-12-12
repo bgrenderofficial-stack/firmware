@@ -51,6 +51,7 @@ public:
 
     // Grid layout rendering (bruceConfig.mainMenuStyle == MAIN_MENU_GRID)
     void drawGrid(int index);
+    void drawCarousel(int index);
     int gridIndexOf(MenuItemInterface *item);
 
     // Registered as gridPageTapHandler (see display.h) so loopOptions() can offer a page-up/down
@@ -76,6 +77,7 @@ private:
     void drawGridScrollBar();
 
     int _currentIndex = 0;
+    int _carouselLastIndex = -1;
     int _totalItems = 0;
     std::vector<MenuItemInterface *> _menuItems;
 

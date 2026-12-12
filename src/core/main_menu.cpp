@@ -54,15 +54,7 @@ void MainMenu::begin(void) {
     // and the grid one resolves its own position from the item pointer it receives.
     bool (*renderItem)(void *menuItem, bool shouldRender) = [](void *menuItem, bool shouldRender) {
         if (!shouldRender) return false;
-        drawMainBorder(false);
-
-        MenuItemInterface *obj = static_cast<MenuItemInterface *>(menuItem);
-        float scale = float((float)tftWidth / (float)240);
-        if (bruceConfigPins.rotation & 0b01) scale = float((float)tftHeight / (float)135);
-        obj->draw(scale);
-#if defined(HAS_TOUCH)
-        TouchFooter();
-#endif
+        mainMenu.drawCarousel(mainMenu.gridIndexOf(static_cast<MenuItemInterface *>(menuItem)));
         return true;
     };
 
@@ -104,6 +96,120 @@ void MainMenu::begin(void) {
 
     _currentIndex = loopOptions(options, MENU_TYPE_MAIN, "Main Menu", _currentIndex);
 };
+
+/*********************************************************************
+**  Function: drawCarousel
+**  Renders the selected menu icon between its two neighbors and animates
+**  one-step navigation with an ease-out horizontal slide.
+**********************************************************************/
+void MainMenu::drawCarousel(int index) {
+    int itemCount = static_cast<int>(options.size());
+    if (itemCount < 1) return;
+    if (index < 0 || index >= itemCount) index = 0;
+
+    int direction = 0;
+    if (_carouselLastIndex >= 0 && _carouselLastIndex < itemCount && itemCount > 1) {
+        if ((_carouselLastIndex + 1) % itemCount == index) direction = 1;
+        else if ((index + 1) % itemCount == _carouselLastIndex) direction = -1;
+    }
+
+    const int contentTop = STATUS_BAR_HEIGHT + 2;
+    const int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE;
+    const int centerX = tftWidth / 2;
+    const int slotSpacing = (int)(tftWidth * 0.32f);
+    const int centerBox = min(110, (int)(tftWidth * 0.46f));
+    const int labelHeight = LH * FM + 8;
+    const int centerY = contentTop + (contentBottom - contentTop - labelHeight) / 2;
+
+    auto drawFrame = [&](float progress) {
+        tft.fillRect(0, contentTop, tftWidth, contentBottom - contentTop, bruceConfig.bgColor);
+        drawMainBorder(false);
+
+        for (int slot = -1; slot <= 1; slot++) {
+            if (itemCount == 1 && slot != 0) continue;
+
+            int itemIndex = (index + slot + itemCount) % itemCount;
+            float position = slot + direction * (1.0f - progress);
+            float distance = position < 0 ? -position : position;
+            float sizeFactor = distance < 1.0f ? 1.0f - 0.30f * distance : 0.70f;
+            int iconBox = (int)(centerBox * sizeFactor);
+            int x = centerX + (int)(position * slotSpacing);
+            int y = centerY;
+            uint16_t color = distance < 0.5f ? bruceConfig.priColor : bruceConfig.secColor;
+
+            MenuItemInterface *item = static_cast<MenuItemInterface *>(options[itemIndex].hoverPointer);
+            if (item) item->drawIconInBox(x, y, iconBox, color, bruceConfig.bgColor);
+
+            int halfBox = iconBox / 2 + 5;
+            if (distance > 0.5f) {
+                tft.drawRoundRect(
+                    x - halfBox, y - halfBox, 2 * halfBox, 2 * halfBox, 6, bruceConfig.secColor
+                );
+            } else {
+                int bracket = max(10, iconBox / 4);
+                const int thickness = 2;
+                for (int line = 0; line < thickness; line++) {
+                    tft.drawFastHLine(x - halfBox + line, y - halfBox + line, bracket, bruceConfig.priColor);
+                    tft.drawFastVLine(x - halfBox + line, y - halfBox + line, bracket, bruceConfig.priColor);
+                    tft.drawFastHLine(
+                        x + halfBox - bracket - line, y - halfBox + line, bracket, bruceConfig.priColor
+                    );
+                    tft.drawFastVLine(
+                        x + halfBox - line - 1, y - halfBox + line, bracket, bruceConfig.priColor
+                    );
+                    tft.drawFastHLine(
+                        x - halfBox + line, y + halfBox - line - 1, bracket, bruceConfig.priColor
+                    );
+                    tft.drawFastVLine(
+                        x - halfBox + line, y + halfBox - bracket - line, bracket, bruceConfig.priColor
+                    );
+                    tft.drawFastHLine(
+                        x + halfBox - bracket - line,
+                        y + halfBox - line - 1,
+                        bracket,
+                        bruceConfig.priColor
+                    );
+                    tft.drawFastVLine(
+                        x + halfBox - line - 1,
+                        y + halfBox - bracket - line,
+                        bracket,
+                        bruceConfig.priColor
+                    );
+                }
+            }
+
+            if (slot == 0 && progress >= 1.0f) {
+                int labelWidth = min(tftWidth - 2 * BORDER_PAD_X, 160);
+                int labelY = y + centerBox / 2 + 10;
+                tft.drawRoundRect(
+                    centerX - labelWidth / 2, labelY, labelWidth, labelHeight, 4, bruceConfig.priColor
+                );
+                tft.setTextSize(FM);
+                tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+                int maxChars = (labelWidth - 8) / (LW * FM);
+                tft.drawCentreString(
+                    options[index].label.substring(0, maxChars),
+                    centerX,
+                    labelY + (labelHeight - LH * FM) / 2,
+                    SMOOTH_FONT
+                );
+            }
+        }
+    };
+
+    if (direction == 0) {
+        drawFrame(1.0f);
+    } else {
+        const int animationFrames = 10;
+        for (int frame = 0; frame <= animationFrames; frame++) {
+            float time = (float)frame / animationFrames;
+            drawFrame(1.0f - (1.0f - time) * (1.0f - time));
+            if (frame < animationFrames) delay(14);
+        }
+    }
+
+    _carouselLastIndex = index;
+}
 
 /*********************************************************************
 **  Function: gridIndexOf
