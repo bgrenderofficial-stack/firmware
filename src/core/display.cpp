@@ -1178,7 +1178,7 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
 
         int contentTop = STATUS_BAR_HEIGHT + LH * FP + 4;
         int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - 1;
-        int middle = contentTop + (contentBottom - contentTop) / 2;
+        int middle = tftHeight / 2;
         tft.fillRect(
             BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
             contentTop,
@@ -1193,16 +1193,17 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
             float rowPosition = slot + direction * (1.0f - progress);
             int itemCenterY = middle + (int)(rowPosition * rowPitch);
             bool selected = rowPosition > -0.5f && rowPosition < 0.5f;
-            int textSize = selected && options[idx].label.length() <= tftWidth / (LW * FG) - 1 ? FG : FM;
+            int textSize = selected ? FM : FP;
             int textHeight = textSize * LH;
-            if (itemCenterY + textHeight / 2 < contentTop || itemCenterY - textHeight / 2 > contentBottom)
-                continue;
+            int textTop = itemCenterY - textHeight / 2;
+            if (textTop < contentTop || textTop + textHeight > contentBottom) continue;
 
             tft.setTextSize(textSize);
             tft.setTextColor(
                 !options[idx].enabled ? TFT_DARKGREY : selected ? bruceConfig.priColor : bruceConfig.secColor
             );
-            tft.drawCentreString(options[idx].label, tftWidth / 2, itemCenterY - textHeight / 2, SMOOTH_FONT);
+            int maxChars = (tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1)) / (LW * textSize);
+            tft.drawCentreString(options[idx].label.substring(0, maxChars), tftWidth / 2, textTop, SMOOTH_FONT);
             if (selected) {
                 int textWidth = min(
                     (int)options[idx].label.length() * textSize * LW,
@@ -1285,7 +1286,7 @@ void drawStatusBar() {
         tft.print(timeStr);
     } else {
         setTftDisplay(BORDER_PAD_X, BORDER_PAD_X, bruceConfig.priColor, FP, bruceConfig.bgColor);
-        tft.print("RADZ STECU");
+        tft.print("Radz Stecu");
     }
 
     int iconCount = 0;

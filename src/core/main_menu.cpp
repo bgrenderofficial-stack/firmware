@@ -116,8 +116,9 @@ void MainMenu::drawCarousel(int index) {
     const int contentTop = STATUS_BAR_HEIGHT + 2;
     const int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE;
     const int centerX = tftWidth / 2;
-    const int slotSpacing = (int)(tftWidth * 0.32f);
-    const int centerBox = min(110, (int)(tftWidth * 0.46f));
+    const int slotSpacing = tftWidth / 3;
+    const int centerFrameBox = min(66, (int)(tftWidth * 0.275f));
+    const int sideFrameBox = min(38, (int)(tftWidth * 0.16f));
     const int labelHeight = LH * FM + 8;
     const int centerY = contentTop + (contentBottom - contentTop - labelHeight) / 2;
 
@@ -131,8 +132,9 @@ void MainMenu::drawCarousel(int index) {
             int itemIndex = (index + slot + itemCount) % itemCount;
             float position = slot + direction * (1.0f - progress);
             float distance = position < 0 ? -position : position;
-            float sizeFactor = distance < 1.0f ? 1.0f - 0.30f * distance : 0.70f;
-            int iconBox = (int)(centerBox * sizeFactor);
+            float scaleProgress = min(distance, 1.0f);
+            int frameBox = centerFrameBox - (int)((centerFrameBox - sideFrameBox) * scaleProgress);
+            int iconBox = max(1, frameBox - 10);
             int x = centerX + (int)(position * slotSpacing);
             int y = centerY;
             uint16_t color = distance < 0.5f ? bruceConfig.priColor : bruceConfig.secColor;
@@ -140,11 +142,9 @@ void MainMenu::drawCarousel(int index) {
             MenuItemInterface *item = static_cast<MenuItemInterface *>(options[itemIndex].hoverPointer);
             if (item) item->drawIconInBox(x, y, iconBox, color, bruceConfig.bgColor);
 
-            int halfBox = iconBox / 2 + 5;
+            int halfBox = frameBox / 2;
             if (distance > 0.5f) {
-                tft.drawRoundRect(
-                    x - halfBox, y - halfBox, 2 * halfBox, 2 * halfBox, 6, bruceConfig.secColor
-                );
+                tft.drawRect(x - halfBox, y - halfBox, 2 * halfBox, 2 * halfBox, bruceConfig.secColor);
             } else {
                 int bracket = max(10, iconBox / 4);
                 const int thickness = 2;
@@ -180,7 +180,7 @@ void MainMenu::drawCarousel(int index) {
 
             if (slot == 0 && progress >= 1.0f) {
                 int labelWidth = min(tftWidth - 2 * BORDER_PAD_X, 160);
-                int labelY = y + centerBox / 2 + 10;
+                int labelY = y + centerFrameBox / 2 + 10;
                 tft.drawRoundRect(
                     centerX - labelWidth / 2, labelY, labelWidth, labelHeight, 4, bruceConfig.priColor
                 );
