@@ -1,0 +1,40 @@
+name: Custom Build (ESP32-S3 ST7789)
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build esp32s3-st7789
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install PlatformIO
+        run: pip install platformio requests esptool intelhex
+
+      - name: Build firmware
+        run: pio run -e esp32s3-st7789
+
+      - name: Upload firmware artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Bruce-esp32s3-st7789
+          path: Bruce-*.bin
+          if-no-files-found: error
+          retention-days: 5
