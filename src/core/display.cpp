@@ -1241,11 +1241,136 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
         return;
     }
 
-    const int animationFrames = 10;
+    const int animationFrames = 18;
     for (int frame = 0; frame <= animationFrames; frame++) {
         float time = (float)frame / animationFrames;
-        drawFrame(1.0f - (1.0f - time) * (1.0f - time));
-        if (frame < animationFrames) delay(14);
+        float progress = 1.0f - (1.0f - time) * (1.0f - time) * (1.0f - time);
+        drawFrame(progress);
+        if (frame < animationFrames) delay(16);
+    }
+}
+
+void drawBootTransition() {
+    if (!psramFound()) return;
+
+    tft_sprite frame(&tft);
+    frame.setColorDepth(16);
+    if (!frame.createSprite(static_cast<int16_t>(tftWidth), static_cast<int16_t>(tftHeight))) {
+        log_w("Boot transition sprite allocation failed");
+        return;
+    }
+
+    struct Particle {
+        float startX;
+        float startY;
+        float targetX;
+        float targetY;
+        float curve;
+    };
+
+    constexpr int particleCount = 48;
+    constexpr int animationFrames = 78;
+    const int centerX = tftWidth / 2;
+    const int centerY = tftHeight / 2;
+    const int frameRadius = min(tftWidth, tftHeight) * 3 / 20;
+    const float targetScale = static_cast<float>(frameRadius) / 36.0f;
+    constexpr int8_t wifiTargets[16][2] = {
+        {-24, -21}, {-16, -27}, {-8, -31}, {0, -33}, {8, -31}, {16, -27}, {24, -21}, {-16, -11},
+        {-8, -15},  {0, -17},   {8, -15},  {16, -11}, {-8, -2}, {0, -4},  {8, -2},  {0, 8}
+    };
+    const uint16_t themeColor = bruceConfig.priColor;
+    const uint16_t glowColor = dimColor50(themeColor);
+    const uint16_t bgColor = bruceConfig.bgColor;
+    Particle particles[particleCount];
+
+    for (int i = 0; i < particleCount; ++i) {
+        float u = static_cast<float>(i) / (particleCount - 1);
+        float targetX;
+        float targetY;
+        if (i < 32) {
+            int side = i / 8;
+            float alongSide = static_cast<float>(i % 8) / 7.0f;
+            switch (side) {
+                case 0:
+                    targetX = centerX - frameRadius + 2 * frameRadius * alongSide;
+                    targetY = centerY - frameRadius;
+                    break;
+                case 1:
+                    targetX = centerX + frameRadius;
+                    targetY = centerY - frameRadius + 2 * frameRadius * alongSide;
+                    break;
+                case 2:
+                    targetX = centerX + frameRadius - 2 * frameRadius * alongSide;
+                    targetY = centerY + frameRadius;
+                    break;
+                default:
+                    targetX = centerX - frameRadius;
+                    targetY = centerY + frameRadius - 2 * frameRadius * alongSide;
+                    break;
+            }
+        } else {
+            targetX = centerX + wifiTargets[i - 32][0] * targetScale;
+            targetY = centerY + wifiTargets[i - 32][1] * targetScale;
+        }
+
+        float offset = static_cast<float>((i * 7) % 13 - 6);
+        particles[i] = {
+            20.0f + (tftWidth - 40.0f) * u + offset,
+            tftHeight - 20.0f - (tftHeight - 40.0f) * u + offset,
+            targetX,
+            targetY,
+            (i % 2 == 0) ? 1.0f : -1.0f
+        };
+    }
+
+    for (int frameIndex = 0; frameIndex < animationFrames; ++frameIndex) {
+        float time = static_cast<float>(frameIndex) / (animationFrames - 1);
+        float progress = 1.0f - (1.0f - time) * (1.0f - time) * (1.0f - time);
+        float curve = 100.0f * time * (1.0f - time);
+        frame.fillScreen(bgColor);
+
+        if (time < 0.8f) {
+            frame.drawLine(18, tftHeight - 18, tftWidth - 18, 18, glowColor);
+            frame.drawLine(19, tftHeight - 19, tftWidth - 19, 19, themeColor);
+            if (time < 0.55f) frame.drawLine(20, tftHeight - 20, tftWidth - 20, 20, TFT_WHITE);
+        }
+
+        for (int i = 0; i < particleCount; ++i) {
+            const Particle &particle = particles[i];
+            float x = particle.startX + (particle.targetX - particle.startX) * progress +
+                      particle.curve * curve * 0.707f;
+            float y = particle.startY + (particle.targetY - particle.startY) * progress +
+                      particle.curve * curve * 0.707f;
+            int px = static_cast<int>(x + 0.5f);
+            int py = static_cast<int>(y + 0.5f);
+            frame.fillCircle(px, py, i % 4 == 0 ? 2 : 1, i % 3 == 0 ? themeColor : glowColor);
+            if (i % 4 == 0) frame.drawPixel(px, py, TFT_WHITE);
+        }
+
+        if (progress > 0.86f) {
+            uint16_t formedColor = progress > 0.96f ? themeColor : glowColor;
+            int frameSize = frameRadius * 2 + 16;
+            frame.drawRoundRect(
+                centerX - frameSize / 2, centerY - frameSize / 2, frameSize, frameSize, 10, formedColor
+            );
+            if (progress > 0.93f) {
+                int wifiRadius = frameRadius * 2 / 3;
+                int wifiCenterY = centerY + 2;
+                frame.drawCircle(centerX, wifiCenterY, wifiRadius, formedColor);
+                frame.drawCircle(centerX, wifiCenterY, wifiRadius * 2 / 3, formedColor);
+                frame.drawCircle(centerX, wifiCenterY, wifiRadius / 3, formedColor);
+                frame.fillRect(
+                    centerX - wifiRadius - 1, wifiCenterY + 1, wifiRadius * 2 + 2, wifiRadius + 2, bgColor
+                );
+                frame.fillCircle(centerX, wifiCenterY + wifiRadius * 2 / 3, 3, formedColor);
+                frame.drawRoundRect(
+                    centerX - frameSize / 2, centerY - frameSize / 2, frameSize, frameSize, 10, themeColor
+                );
+            }
+        }
+
+        frame.pushSprite(0, 0);
+        if (frameIndex + 1 < animationFrames) delay(16);
     }
 }
 

@@ -179,11 +179,12 @@ void MainMenu::drawCarousel(int index) {
     if (direction == 0) {
         drawFrame(1.0f);
     } else {
-        const int animationFrames = 10;
+        const int animationFrames = 18;
         for (int frame = 0; frame <= animationFrames; frame++) {
             float time = (float)frame / animationFrames;
-            drawFrame(1.0f - (1.0f - time) * (1.0f - time));
-            if (frame < animationFrames) delay(14);
+            float progress = 1.0f - (1.0f - time) * (1.0f - time) * (1.0f - time);
+            drawFrame(progress);
+            if (frame < animationFrames) delay(16);
         }
     }
 

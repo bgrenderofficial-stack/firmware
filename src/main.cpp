@@ -1,3 +1,4 @@
+#include "core/display.h"
 #include "core/main_menu.h"
 #include <globals.h>
 
@@ -545,6 +546,7 @@ void setup() {
     bruceConfig.openThemeFile(bruceConfig.themeFS(), bruceConfig.themePath, false);
     if (!bruceConfig.instantBoot) {
         boot_screen_anim();
+        drawBootTransition();
         startup_sound();
     }
     if (bruceConfig.wifiAtStartup) {
