@@ -144,7 +144,7 @@ void MainMenu::drawCarousel(int index) {
 
             int halfBox = frameBox / 2;
             if (distance > 0.5f) {
-                tft.drawRect(x - halfBox, y - halfBox, 2 * halfBox, 2 * halfBox, bruceConfig.secColor);
+                tft.drawRoundRect(x - halfBox, y - halfBox, 2 * halfBox, 2 * halfBox, 4, bruceConfig.secColor);
             } else {
                 int bracket = max(12, iconBox / 4);
                 int gapLength = max(0, frameBox - 2 * bracket);

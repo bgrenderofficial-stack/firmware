@@ -9,8 +9,8 @@ This is the most advanced board, featuring the ESP32-S3 microcontroller with dua
 - **Touchscreen**: XPT2046 support is disabled in this board profile
 - **Radio Options**: CC1101, NRF24, or LoRa (SPI bus)
 - **I/O**: IR transmit/receive, RF transmit/receive (IR-based and 433/868MHz RF supported)
-- **Buttons**: Select=GPIO4, up=GPIO5, down=GPIO6, back=GPIO7
-- **LED**: Single status LED (GPIO40)
+- **Buttons**: Select=GPIO4, left=GPIO5, right=GPIO6, back=GPIO7, up=GPIO40, down=GPIO41 (active-low, internal pull-ups)
+- **Status LED**: Not configured; GPIO40 is assigned to the Up button
 - **USB**: Native USB support (CDC + custom HID)
 - **Communication**: Separate SPI buses for display, SD card, and radio modules
 
@@ -77,11 +77,12 @@ For IR LED and single-pin RF receivers/transmitters:
 
 | Input/Output | ESP32-S3 Pin | Type |
 |---|---|---|
-| Select Button | 4 | Tactile switch |
-| Up Button | 5 | Tactile switch |
-| Down Button | 6 | Tactile switch |
-| Back Button | 7 | Tactile switch |
-| Status LED | 40 | Output, active-HIGH |
+| Select / OK Button | 4 | Tactile switch, active-low |
+| Left Button | 5 | Tactile switch, active-low |
+| Right Button | 6 | Tactile switch, active-low |
+| Back Button | 7 | Tactile switch, active-low |
+| Up Button | 40 | Tactile switch, active-low |
+| Down Button | 41 | Tactile switch, active-low |
 
 ## I2C Interface (Grove/Standard Sensors)
 

@@ -3,7 +3,7 @@
 #include "hal/inputs/buttons.h"
 
 static DeviceButtons buttonsCfg() {
-    return DeviceButtons{-1, -1, UP_BTN, DW_BTN, SEL_BTN, BACK_BTN, true};
+    return DeviceButtons{PREV_BTN, NEXT_BTN, UP_BTN, DW_BTN, SEL_BTN, BACK_BTN, true, false};
 }
 
 /***************************************************************************************

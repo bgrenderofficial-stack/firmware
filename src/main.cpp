@@ -1,7 +1,7 @@
-#include "core/display.h"
 #include "core/main_menu.h"
 #include <globals.h>
 
+#include <WiFi.h>
 #include "core/bus_HAL.h"
 #include "core/powerSave.h"
 #include "core/ram_profile.h"
@@ -453,6 +453,9 @@ void startup_sound() {
  **  Where the devices are started and variables set
  *********************************************************************/
 void setup() {
+#if defined(BRUCE_WIFI_OFF_AT_BOOT)
+    WiFi.mode(WIFI_OFF);
+#endif
     Serial.setRxBufferSize(
         SAFE_STACK_BUFFER_SIZE / 4
     ); // Must be invoked before Serial.begin(). Default is 256 chars
@@ -496,6 +499,9 @@ void setup() {
 
     _pre_storage_gpio();
     begin_storage();
+#if defined(BRUCE_WIFI_OFF_AT_BOOT)
+    bruceConfig.wifiAtStartup = 0;
+#endif
     RAM_LOG("after-storage"); // bruceConfig/bruceConfigPins loaded from FS
     begin_tft();
     init_clock();
@@ -546,7 +552,6 @@ void setup() {
     bruceConfig.openThemeFile(bruceConfig.themeFS(), bruceConfig.themePath, false);
     if (!bruceConfig.instantBoot) {
         boot_screen_anim();
-        drawBootTransition();
         startup_sound();
     }
     if (bruceConfig.wifiAtStartup) {
