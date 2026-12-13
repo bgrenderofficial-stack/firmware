@@ -478,6 +478,10 @@ void setup() {
     );
     Serial.flush();
 
+    if (psramFound()) {
+        heap_caps_malloc_extmem_enable(1024);
+    }
+
     RAM_LOG("setup-start");
 
     // declare variables
