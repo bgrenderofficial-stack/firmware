@@ -1254,8 +1254,8 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
 }
 
 void drawStatusBar() {
-    uint8_t bat = getBattery();
-    drawBatteryStatus(bat);
+    int bat = getBattery();
+    if (bat > 0 && bat <= 100) drawBatteryStatus(static_cast<uint8_t>(bat));
 
     if (bruceConfig.theme.border) {
         tft.drawRoundRect(
@@ -1436,11 +1436,14 @@ void printCenterFootnote(const String &text) {
 }
 
 void drawBatteryStatus(uint8_t bat) {
+    if (bat == 0 || bat > 100) return;
+
     uint16_t color = bruceConfig.priColor;
     uint16_t barcolor = bruceConfig.priColor;
     if (bat < 16) barcolor = color = TFT_RED;
 
     const int battH = min(14, STATUS_BAR_HEIGHT - (5 + BORDER_OFFSET_FROM_SCREEN_EDGE + FP * 2));
+    if (battH <= 0) return;
     const int battW = 2 * battH;
     const int battX = tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - battW - FP;
     const int insetX = FP;
