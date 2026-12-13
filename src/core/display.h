@@ -208,10 +208,6 @@ void drawWireguardStatus(int x, int y);
 
 void progressHandler(int progress, size_t total, const String &message = "Running, Wait");
 
-bool __attribute__((weak)) isCharging();
-
-void drawBatteryStatus(uint8_t bat);
-
 void drawWifiSmall(int x, int y);
 
 void drawWebUISmall(int x, int y);

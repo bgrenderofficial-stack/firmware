@@ -1,12 +1,10 @@
 #include "display.h"
-#include "hal/power/gauge.h"
 #include "core/wifi/webInterface.h" // for server
 #include "core/wifi/wg.h"           //for isConnectedWireguard to print wireguard lock
 #include "mykeyboard.h"
 #include "settings.h" //for timeStr
 #include "utils.h"
 #include <JPEGDecoder.h>
-#include <interface.h> //for charging ischarging to print charging indicator
 #include <memory>
 
 #define MAX_MENU_SIZE (int)(tftHeight / 25)
@@ -36,8 +34,6 @@ void panelSleep(bool on) {
     tft.setSleepMode(on);
 }
 
-// Boards without their own isCharging() fall back to the HAL (gauge IC or analog divider heuristic)
-bool __attribute__((weak)) isCharging() { return hal_gauge_is_charging(); }
 /***************************************************************************************
 ** Function name: displayScrollingText
 ** Description:   Scroll large texts into screen
@@ -588,7 +584,7 @@ int loopOptions(
     bool exit = false;
     int menuSize = options.size();
     int devModeCounter = 0;
-    static unsigned long _clock_bat_timer = millis();
+    static unsigned long _clock_timer = millis();
     if (options.size() > MAX_MENU_SIZE) { menuSize = MAX_MENU_SIZE; }
     if (index > 0 && !compact) {
         if (border)
@@ -632,9 +628,9 @@ int loopOptions(
                 bruceConfig.setDevMode(true);
                 displayInfo("Dev Mode Enabled", true);
             }
-            if (millis() - _clock_bat_timer > 30000) {
-                _clock_bat_timer = millis();
-                drawStatusBar(); // update clock and battery status each 30s
+            if (millis() - _clock_timer > 30000) {
+                _clock_timer = millis();
+                drawStatusBar(); // update the clock every 30s
             }
         }
 
@@ -1254,9 +1250,6 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
 }
 
 void drawStatusBar() {
-    int bat = getBattery();
-    if (bat > 0 && bat <= 100) drawBatteryStatus(static_cast<uint8_t>(bat));
-
     if (bruceConfig.theme.border) {
         tft.drawRoundRect(
             BORDER_OFFSET_FROM_SCREEN_EDGE,
@@ -1285,6 +1278,21 @@ void drawStatusBar() {
         "Radz Stecu", BORDER_PAD_X + brandBadgeW / 2, BORDER_PAD_X + 2, SMOOTH_FONT
     );
 
+    const int clockTextW = 12 * LW * FP;
+    const int clockRight = tftWidth - BORDER_PAD_X;
+    const int clockX = clockRight - clockTextW;
+    tft.fillRect(clockX, BORDER_PAD_X, clockTextW, LH * FP, bruceConfig.bgColor);
+    if (clock_set) {
+#if defined(HAS_RTC)
+        updateTimeStr(_rtc.getTimeStruct());
+#else
+        updateTimeStr(rtc.getTimeStruct());
+#endif
+        tft.setTextSize(FP);
+        tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+        tft.drawRightString(timeStr, clockRight, BORDER_PAD_X + 2, SMOOTH_FONT);
+    }
+
     int iconCount = 0;
     bool showSD = sdcardMounted;
     bool showGPS = gpsConnected;
@@ -1308,14 +1316,8 @@ void drawStatusBar() {
         // only their position within the status bar is kept relative.
         const int IW = 16;
         const int IH = 16;
-        const int batteryH = min(14, STATUS_BAR_HEIGHT - (5 + BORDER_OFFSET_FROM_SCREEN_EDGE + FP * 2));
-        const int batteryW = 2 * batteryH;
-        const int batteryTextW = 4 * LW * FP;
-        const int batteryTextGap = FP + 3;
-        const int batteryBadgeX =
-            tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - batteryW - FP - batteryTextGap - batteryTextW - 2;
         const int iconAreaX = BORDER_PAD_X + brandBadgeW + 2;
-        const int iconAreaW = max(0, batteryBadgeX - iconAreaX - 2);
+        const int iconAreaW = max(0, clockX - iconAreaX - 2);
         const int GAP = iconCount > 1 ? min(6, max(0, (iconAreaW - iconCount * IW) / (iconCount - 1))) : 0;
         int totalW = iconCount * IW + (iconCount - 1) * GAP;
         int sx = iconAreaX + max(0, (iconAreaW - totalW) / 2);
@@ -1433,57 +1435,6 @@ void printCenterFootnote(const String &text) {
     );
     tft.setTextSize(FP);
     tft.drawCentreString(text, tftWidth / 2, tftHeight - BORDER_PAD_X - FP * LH, SMOOTH_FONT);
-}
-
-void drawBatteryStatus(uint8_t bat) {
-    if (bat == 0 || bat > 100) return;
-
-    uint16_t color = bruceConfig.priColor;
-    uint16_t barcolor = bruceConfig.priColor;
-    if (bat < 16) barcolor = color = TFT_RED;
-
-    const int battH = min(14, STATUS_BAR_HEIGHT - (5 + BORDER_OFFSET_FROM_SCREEN_EDGE + FP * 2));
-    if (battH <= 0) return;
-    const int battW = 2 * battH;
-    const int battX = tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - battW - FP;
-    const int insetX = FP;
-    const int insetY = FP;
-    const int barW = battW - 2 * insetX;
-    const int barH = battH - 2 * insetY;
-    const int textGap = FP + 3;
-    const int textClearW = 4 * LW * FP;
-    const uint16_t badgeBg = dimColor50(bruceConfig.priColor);
-    const int badgeX = battX - textGap - textClearW - 2;
-    const int badgeY = BORDER_PAD_X;
-    const int badgeH = max(battH + 2, LH * FP + 4);
-    const int badgeW = battX + battW + FP - badgeX;
-
-    tft.fillRoundRect(badgeX, badgeY, badgeW, badgeH, 3, badgeBg);
-    tft.setTextSize(FP);
-    tft.setTextColor(bruceConfig.priColor, badgeBg);
-    tft.drawRightString(
-        String(bat) + "%", battX - textGap, badgeY + (badgeH - LH * FP) / 2, SMOOTH_FONT
-    );
-
-    const int alignedBattY = badgeY + (badgeH - battH) / 2;
-    tft.drawRoundRect(battX, alignedBattY, battW, battH, 2, color);
-    if (bat > 0) {
-        tft.fillRoundRect(battX + insetX, alignedBattY + insetY, barW * bat / 100, barH, 1, barcolor);
-    }
-    tft.drawLine(
-        battX + insetX + barW / 3,
-        alignedBattY + insetY,
-        battX + insetX + barW / 3,
-        alignedBattY + insetY + barH,
-        badgeBg
-    );
-    tft.drawLine(
-        battX + insetX + 2 * barW / 3,
-        alignedBattY + insetY,
-        battX + insetX + 2 * barW / 3,
-        alignedBattY + insetY + barH,
-        badgeBg
-    );
 }
 
 void drawWireguardStatus(int x, int y) {

@@ -12,7 +12,7 @@ This is the most advanced board, featuring the ESP32-S3 microcontroller with dua
 - **Buttons**: Select=GPIO4, up=GPIO5, down=GPIO6, back=GPIO7
 - **LED**: Single status LED (GPIO40)
 - **USB**: Native USB support (CDC + custom HID)
-- **Communication**: Separate SPI buses for display and radio modules
+- **Communication**: Separate SPI buses for display, SD card, and radio modules
 
 ## Display Pinout (ST7789)
 
@@ -29,6 +29,10 @@ This is the most advanced board, featuring the ESP32-S3 microcontroller with dua
 | BL/LED | 39 | Backlight (PWM) |
 
 Touch is currently disabled. The radio bus uses GPIO12/13/11 for SCK/MISO/MOSI.
+
+## SD Card (SPI)
+
+The SD card shares the radio SPI signals (SCK=12, MISO=13, MOSI=11) and uses CS=46.
 
 ## Radio Modules (CC1101/NRF24) - SPI Bus Pins
 
