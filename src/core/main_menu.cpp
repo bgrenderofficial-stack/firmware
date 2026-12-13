@@ -134,7 +134,7 @@ void MainMenu::drawCarousel(int index) {
             float distance = position < 0 ? -position : position;
             float scaleProgress = min(distance, 1.0f);
             int frameBox = centerFrameBox - (int)((centerFrameBox - sideFrameBox) * scaleProgress);
-            int iconBox = max(1, frameBox - 10);
+            int iconBox = max(1, frameBox - (distance < 0.5f ? 6 : 10));
             int x = centerX + (int)(position * slotSpacing);
             int y = centerY;
             uint16_t color = distance < 0.5f ? bruceConfig.priColor : bruceConfig.secColor;
@@ -146,46 +146,25 @@ void MainMenu::drawCarousel(int index) {
             if (distance > 0.5f) {
                 tft.drawRect(x - halfBox, y - halfBox, 2 * halfBox, 2 * halfBox, bruceConfig.secColor);
             } else {
-                int bracket = max(10, iconBox / 4);
-                const int thickness = 2;
-                for (int line = 0; line < thickness; line++) {
-                    tft.drawFastHLine(x - halfBox + line, y - halfBox + line, bracket, bruceConfig.priColor);
-                    tft.drawFastVLine(x - halfBox + line, y - halfBox + line, bracket, bruceConfig.priColor);
-                    tft.drawFastHLine(
-                        x + halfBox - bracket - line, y - halfBox + line, bracket, bruceConfig.priColor
-                    );
-                    tft.drawFastVLine(
-                        x + halfBox - line - 1, y - halfBox + line, bracket, bruceConfig.priColor
-                    );
-                    tft.drawFastHLine(
-                        x - halfBox + line, y + halfBox - line - 1, bracket, bruceConfig.priColor
-                    );
-                    tft.drawFastVLine(
-                        x - halfBox + line, y + halfBox - bracket - line, bracket, bruceConfig.priColor
-                    );
-                    tft.drawFastHLine(
-                        x + halfBox - bracket - line,
-                        y + halfBox - line - 1,
-                        bracket,
-                        bruceConfig.priColor
-                    );
-                    tft.drawFastVLine(
-                        x + halfBox - line - 1,
-                        y + halfBox - bracket - line,
-                        bracket,
-                        bruceConfig.priColor
-                    );
-                }
+                int bracket = max(12, iconBox / 4);
+                int gapLength = max(0, frameBox - 2 * bracket);
+                tft.drawRoundRect(x - halfBox, y - halfBox, frameBox, frameBox, 6, bruceConfig.priColor);
+                tft.fillRect(x - halfBox + bracket, y - halfBox - 1, gapLength, 3, bruceConfig.bgColor);
+                tft.fillRect(x - halfBox + bracket, y + halfBox - 2, gapLength, 3, bruceConfig.bgColor);
+                tft.fillRect(x - halfBox - 1, y - halfBox + bracket, 3, gapLength, bruceConfig.bgColor);
+                tft.fillRect(x + halfBox - 2, y - halfBox + bracket, 3, gapLength, bruceConfig.bgColor);
             }
 
             if (slot == 0 && progress >= 1.0f) {
                 int labelWidth = min(tftWidth - 2 * BORDER_PAD_X, 160);
-                int labelY = y + centerFrameBox / 2 + 10;
+                int labelY = y + centerFrameBox / 2 + 14;
+                uint16_t labelBg = dimColor50(bruceConfig.priColor);
+                tft.fillRoundRect(centerX - labelWidth / 2, labelY, labelWidth, labelHeight, 4, labelBg);
                 tft.drawRoundRect(
                     centerX - labelWidth / 2, labelY, labelWidth, labelHeight, 4, bruceConfig.priColor
                 );
                 tft.setTextSize(FM);
-                tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
+                tft.setTextColor(bruceConfig.priColor, labelBg);
                 int maxChars = (labelWidth - 8) / (LW * FM);
                 tft.drawCentreString(
                     options[index].label.substring(0, maxChars),

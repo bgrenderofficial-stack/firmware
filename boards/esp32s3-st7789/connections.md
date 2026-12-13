@@ -28,20 +28,20 @@ This is the most advanced board, featuring the ESP32-S3 microcontroller with dua
 | SCK | 21 | Clock |
 | BL/LED | 39 | Backlight (PWM) |
 
-Touch is currently disabled. GPIO3 is used as the radio SPI MOSI pin; enabling XPT2046 requires assigning a different, non-conflicting pin.
+Touch is currently disabled. The radio bus uses GPIO12/13/11 for SCK/MISO/MOSI.
 
 ## Radio Modules (CC1101/NRF24) - SPI Bus Pins
 
-The radio modules share a separate SPI bus:
+The radio modules share a separate SPI bus (SCK=12, MISO=13, MOSI=11):
 
 ### CC1101 (FSK radio module)
 | CC1101 Pin | ESP32-S3 Pin | Purpose |
 |---|---|---|
 | VCC | 3.3V | Power |
 | GND | GND | Ground |
-| MOSI | 3 | Serial Data In |
-| MISO | 14 | Serial Data Out |
-| SCK | 13 | Clock |
+| MOSI | 11 | Serial Data In |
+| MISO | 13 | Serial Data Out |
+| SCK | 12 | Clock |
 | CS | 10 | Chip Select |
 | GDO0 | 9 | Data Output |
 
@@ -50,11 +50,11 @@ The radio modules share a separate SPI bus:
 |---|---|---|
 | VCC | 3.3V | Power (needs 3A supply!) |
 | GND | GND | Ground |
-| MOSI | 3 | Serial Data In |
-| MISO | 14 | Serial Data Out |
-| SCK | 13 | Clock |
-| CS | 11 | Chip Select |
-| CE | 12 | Chip Enable |
+| MOSI | 11 | Serial Data In |
+| MISO | 13 | Serial Data Out |
+| SCK | 12 | Clock |
+| CS | 14 | Chip Select |
+| CE | 8 | Chip Enable |
 
 **Note**: The SPI signal pins are shared; CC1101 and NRF24 have separate CS and control pins.
 
@@ -66,7 +66,7 @@ For IR LED and single-pin RF receivers/transmitters:
 |---|---|
 | IR TX | GPIO1 |
 | IR RX | GPIO2 |
-| RF TX (433/868MHz) | GPIO8, GPIO1, GPIO2 |
+| RF TX (433/868MHz) | GPIO3, GPIO1, GPIO2 |
 | RF RX (433/868MHz) | GPIO46, GPIO1, GPIO2 |
 
 ## User Input & LED
@@ -83,10 +83,10 @@ For IR LED and single-pin RF receivers/transmitters:
 
 | Pin Name | ESP32-S3 Pin | Purpose |
 |---|---|---|
-| SDA | 8 | I2C Data (also available for RF TX) |
-| SCL | 46 | I2C Clock |
+| SDA | 8 | I2C Data (shared with NRF24 CE and UART1 TX) |
+| SCL | 46 | I2C Clock (shared with UART1 RX and RF RX) |
 
-**Note**: GPIO8 and GPIO46 are shared with the one-pin RF TX/RX options.
+**Note**: Do not use the NRF24 and Grove I2C simultaneously; both use GPIO8.
 
 ## Serial Interfaces
 
@@ -109,7 +109,7 @@ Use a high-quality USB power supply (2A minimum, 3A recommended if using NRF24).
 
 ## SPI Architecture
 
-The ST7789 uses MOSI=18, MISO=38, SCK=21, and CS=15. CC1101 and NRF24 use the separate shared radio bus MOSI=3, MISO=14, SCK=13, with CS=10 and CS=11 respectively.
+The ST7789 uses MOSI=18, MISO=38, SCK=21, and CS=15. CC1101 and NRF24 use the separate shared radio bus MOSI=11, MISO=13, SCK=12. CC1101 uses CS=10/GDO0=9; NRF24 uses CS=14/CE=8.
 
 ## Wiring Notes
 
@@ -127,6 +127,6 @@ The ST7789 uses MOSI=18, MISO=38, SCK=21, and CS=15. CC1101 and NRF24 use the se
 - **Dual-core 240MHz processor** — More performance-intensive tasks
 - **USB Native Support** — Faster uploads, serial over USB
 - **More GPIO** — Supports more peripheral devices simultaneously
-- **Larger Flash** — 8MB partition for bigger firmware
+- **Flash and PSRAM** — 16MB flash with 8MB OPI PSRAM
 - **IR** — GPIO1 transmit and GPIO2 receive
 - **Advanced Radio Options** — CC1101, NRF24, and optional W5500 Ethernet

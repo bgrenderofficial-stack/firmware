@@ -277,11 +277,6 @@ void boot_screen() {
     tft.drawCentreString("Radz Stecu", tftWidth / 2, 10, 1);
     tft.setTextSize(FP);
     tft.drawCentreString("Dev Bruce", tftWidth / 2, 28, 1);
-    tft.drawCentreString(BRUCE_VERSION, tftWidth / 2, 42, 1);
-    tft.setTextSize(FM);
-    tft.drawCentreString(
-        "PREDATORY FIRMWARE", tftWidth / 2, tftHeight + 2, 1
-    ); // will draw outside the screen on non touch devices
 }
 
 /*********************************************************************

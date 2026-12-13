@@ -1193,7 +1193,7 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
             float rowPosition = slot + direction * (1.0f - progress);
             int itemCenterY = middle + (int)(rowPosition * rowPitch);
             bool selected = rowPosition > -0.5f && rowPosition < 0.5f;
-            int textSize = selected ? FM : FP;
+            int textSize = selected ? FG : FM;
             int textHeight = textSize * LH;
             int textTop = itemCenterY - textHeight / 2;
             if (textTop < contentTop || textTop + textHeight > contentBottom) continue;
@@ -1255,7 +1255,7 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
 
 void drawStatusBar() {
     uint8_t bat = getBattery();
-    if (bat > 0) drawBatteryStatus(bat);
+    drawBatteryStatus(bat);
 
     if (bruceConfig.theme.border) {
         tft.drawRoundRect(
@@ -1275,19 +1275,15 @@ void drawStatusBar() {
         );
     }
 
-    if (clock_set) {
-        setTftDisplay(BORDER_PAD_X, BORDER_PAD_X, bruceConfig.priColor, FP, bruceConfig.bgColor);
-        tft.fillRect(BORDER_PAD_X, BORDER_PAD_X, LW * FP * 10, LH * FP, bruceConfig.bgColor);
-#if defined(HAS_RTC)
-        updateTimeStr(_rtc.getTimeStruct());
-#else
-        updateTimeStr(rtc.getTimeStruct());
-#endif
-        tft.print(timeStr);
-    } else {
-        setTftDisplay(BORDER_PAD_X, BORDER_PAD_X, bruceConfig.priColor, FP, bruceConfig.bgColor);
-        tft.print("Radz Stecu");
-    }
+    const uint16_t badgeBg = dimColor50(bruceConfig.priColor);
+    const int brandBadgeW = 10 * LW * FP + 4;
+    const int brandBadgeH = LH * FP + 4;
+    tft.fillRoundRect(BORDER_PAD_X, BORDER_PAD_X, brandBadgeW, brandBadgeH, 3, badgeBg);
+    tft.setTextSize(FP);
+    tft.setTextColor(bruceConfig.priColor, badgeBg);
+    tft.drawCentreString(
+        "Radz Stecu", BORDER_PAD_X + brandBadgeW / 2, BORDER_PAD_X + 2, SMOOTH_FONT
+    );
 
     int iconCount = 0;
     bool showSD = sdcardMounted;
@@ -1312,9 +1308,17 @@ void drawStatusBar() {
         // only their position within the status bar is kept relative.
         const int IW = 16;
         const int IH = 16;
-        const int GAP = 6;
+        const int batteryH = min(14, STATUS_BAR_HEIGHT - (5 + BORDER_OFFSET_FROM_SCREEN_EDGE + FP * 2));
+        const int batteryW = 2 * batteryH;
+        const int batteryTextW = 4 * LW * FP;
+        const int batteryTextGap = FP + 3;
+        const int batteryBadgeX =
+            tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - batteryW - FP - batteryTextGap - batteryTextW - 2;
+        const int iconAreaX = BORDER_PAD_X + brandBadgeW + 2;
+        const int iconAreaW = max(0, batteryBadgeX - iconAreaX - 2);
+        const int GAP = iconCount > 1 ? min(6, max(0, (iconAreaW - iconCount * IW) / (iconCount - 1))) : 0;
         int totalW = iconCount * IW + (iconCount - 1) * GAP;
-        int sx = (tftWidth - totalW) / 2;
+        int sx = iconAreaX + max(0, (iconAreaW - totalW) / 2);
         int iy = BORDER_OFFSET_FROM_SCREEN_EDGE + 2;
         int idx = 0;
 
@@ -1432,52 +1436,50 @@ void printCenterFootnote(const String &text) {
 }
 
 void drawBatteryStatus(uint8_t bat) {
-    if (bat == 0) return;
-
-    bool charging = isCharging();
-
     uint16_t color = bruceConfig.priColor;
     uint16_t barcolor = bruceConfig.priColor;
     if (bat < 16) barcolor = color = TFT_RED;
 
-    const int battH = STATUS_BAR_HEIGHT - (5 + BORDER_OFFSET_FROM_SCREEN_EDGE + FP * 2);
+    const int battH = min(14, STATUS_BAR_HEIGHT - (5 + BORDER_OFFSET_FROM_SCREEN_EDGE + FP * 2));
     const int battW = 2 * battH;
-    const int battY = BORDER_OFFSET_FROM_SCREEN_EDGE + FP;
     const int battX = tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - battW - FP;
     const int insetX = FP;
     const int insetY = FP;
     const int barW = battW - 2 * insetX;
     const int barH = battH - 2 * insetY;
     const int textGap = FP + 3;
-    const int textClearW = 4 * LW * FP + 4; // fits "100%" / "CHG"
+    const int textClearW = 4 * LW * FP;
+    const uint16_t badgeBg = dimColor50(bruceConfig.priColor);
+    const int badgeX = battX - textGap - textClearW - 2;
+    const int badgeY = BORDER_PAD_X;
+    const int badgeH = max(battH + 2, LH * FP + 4);
+    const int badgeW = battX + battW + FP - badgeX;
 
-    tft.fillRect(battX - textGap - textClearW, battY, textClearW, battH + 1, bruceConfig.bgColor);
-    int textY = BORDER_PAD_X; // top-align with the clock/version text drawn at BORDER_PAD_X
-
+    tft.fillRoundRect(badgeX, badgeY, badgeW, badgeH, 3, badgeBg);
     tft.setTextSize(FP);
-    if (charging) {
-        tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-        tft.drawRightString("CHG", battX - textGap, textY, 1);
-    } else {
-        tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-        tft.drawRightString((bat == 100 ? "" : " ") + String(bat) + "%", battX - textGap, textY, 1);
-    }
+    tft.setTextColor(bruceConfig.priColor, badgeBg);
+    tft.drawRightString(
+        String(bat) + "%", battX - textGap, badgeY + (badgeH - LH * FP) / 2, SMOOTH_FONT
+    );
 
-    tft.drawRoundRect(battX, battY, battW, battH, 2, color);
-    tft.fillRoundRect(battX + insetX, battY + insetY, barW * bat / 100, barH, 1, barcolor);
+    const int alignedBattY = badgeY + (badgeH - battH) / 2;
+    tft.drawRoundRect(battX, alignedBattY, battW, battH, 2, color);
+    if (bat > 0) {
+        tft.fillRoundRect(battX + insetX, alignedBattY + insetY, barW * bat / 100, barH, 1, barcolor);
+    }
     tft.drawLine(
         battX + insetX + barW / 3,
-        battY + insetY,
+        alignedBattY + insetY,
         battX + insetX + barW / 3,
-        battY + insetY + barH,
-        bruceConfig.bgColor
+        alignedBattY + insetY + barH,
+        badgeBg
     );
     tft.drawLine(
         battX + insetX + 2 * barW / 3,
-        battY + insetY,
+        alignedBattY + insetY,
         battX + insetX + 2 * barW / 3,
-        battY + insetY + barH,
-        bruceConfig.bgColor
+        alignedBattY + insetY + barH,
+        badgeBg
     );
 }
 
@@ -2072,6 +2074,13 @@ uint16_t getColorVariation(uint16_t color, int delta, int direction) {
     uint16_t compl_color = r << 11 | g << 5 | b;
 
     return compl_color;
+}
+
+uint16_t dimColor50(uint16_t color) {
+    uint16_t red = ((color >> 11) & 0x1F) / 2;
+    uint16_t green = ((color >> 5) & 0x3F) / 2;
+    uint16_t blue = (color & 0x1F) / 2;
+    return (red << 11) | (green << 5) | blue;
 }
 
 uint16_t blendColors(uint16_t a, uint16_t b, uint8_t t) {
