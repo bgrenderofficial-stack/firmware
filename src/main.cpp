@@ -82,9 +82,16 @@ keyStroke KeyStroke;
 volatile int32_t RotaryNetSteps = 0;
 
 TaskHandle_t xHandle;
+#if defined(BRUCE_THEME_STATUS_LED)
+void updateThemeLed();
+#endif
+
 void __attribute__((weak)) taskInputHandler(void *parameter) {
     auto timer = millis();
     while (true) {
+#if defined(BRUCE_THEME_STATUS_LED)
+        updateThemeLed();
+#endif
         checkPowerSaveTime();
         // Sometimes this task run 2 or more times before looptask,
         // and navigation gets stuck, the idea here is run the input detection
@@ -418,6 +425,11 @@ void init_clock() {
 void init_led() {
 #ifdef HAS_RGB_LED
     beginLed();
+#if defined(BRUCE_THEME_STATUS_LED)
+    ledEffects(false);
+    setLedBrightness(12);
+    updateThemeLed();
+#endif
 #endif
 }
 
@@ -453,6 +465,11 @@ void startup_sound() {
  **  Where the devices are started and variables set
  *********************************************************************/
 void setup() {
+    bool psramStarted = psramInit();
+    if (psramFound()) {
+        heap_caps_malloc_extmem_enable(64);
+    }
+
 #if defined(BRUCE_WIFI_OFF_AT_BOOT)
     WiFi.mode(WIFI_OFF);
 #endif
@@ -463,7 +480,6 @@ void setup() {
 
     log_d("Total heap: %d", ESP.getHeapSize());
     log_d("Free heap: %d", ESP.getFreeHeap());
-    bool psramStarted = psramInit();
     // Printed unconditionally (boards force CORE_DEBUG_LEVEL=1, so log_d is invisible).
     // If PSRAM fails to init, a PSRAM board effectively becomes a no-PSRAM board and
     // Wi-Fi + BLE cannot coexist. This one boot line makes that failure mode observable.
@@ -477,10 +493,6 @@ void setup() {
         (unsigned)heap_caps_get_largest_free_block(MALLOC_CAP_INTERNAL)
     );
     Serial.flush();
-
-    if (psramFound()) {
-        heap_caps_malloc_extmem_enable(1024);
-    }
 
     RAM_LOG("setup-start");
 

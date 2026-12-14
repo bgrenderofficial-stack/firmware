@@ -6,6 +6,9 @@
 #include "utils.h"
 #include <JPEGDecoder.h>
 #include <memory>
+#if defined(BRUCE_THEME_STATUS_LED)
+#include "core/led_control.h"
+#endif
 
 #define MAX_MENU_SIZE (int)(tftHeight / 25)
 
@@ -1189,7 +1192,7 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
             float rowPosition = slot + direction * (1.0f - progress);
             int itemCenterY = middle + (int)(rowPosition * rowPitch);
             bool selected = rowPosition > -0.5f && rowPosition < 0.5f;
-            int textSize = selected ? FG : FM;
+            int textSize = selected ? 2 : FP;
             int textHeight = textSize * LH;
             int textTop = itemCenterY - textHeight / 2;
             if (textTop < contentTop || textTop + textHeight > contentBottom) continue;
@@ -1198,11 +1201,18 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
             tft.setTextColor(
                 !options[idx].enabled ? TFT_DARKGREY : selected ? bruceConfig.priColor : bruceConfig.secColor
             );
-            int maxChars = (tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1)) / (LW * textSize);
-            tft.drawCentreString(options[idx].label.substring(0, maxChars), tftWidth / 2, textTop, SMOOTH_FONT);
+            const int textMaxWidth = tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1) - 8;
+            String label = options[idx].label;
+            if (tft.textWidth(label, SMOOTH_FONT) > textMaxWidth) {
+                while (!label.isEmpty() && tft.textWidth(label + "...", SMOOTH_FONT) > textMaxWidth) {
+                    label.remove(label.length() - 1);
+                }
+                label += "...";
+            }
+            tft.drawCentreString(label, tftWidth / 2, textTop, SMOOTH_FONT);
             if (selected) {
                 int textWidth = min(
-                    (int)options[idx].label.length() * textSize * LW,
+                    tft.textWidth(label, SMOOTH_FONT),
                     tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1)
                 );
                 tft.drawFastHLine(
@@ -1249,6 +1259,66 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
         if (frame < animationFrames) delay(16);
     }
 }
+
+#if defined(BRUCE_THEME_STATUS_LED)
+void updateThemeLed() {
+    static uint32_t lastBatteryCheck = 0;
+    static uint32_t nextWarningAt = 0;
+    static uint32_t warningStartedAt = 0;
+    static uint16_t lastThemeColor = 0xFFFF;
+    static CRGB lastOutputColor = CRGB::Black;
+    static bool lowBattery = false;
+    static bool outputInitialized = false;
+
+    const uint32_t now = millis();
+    const uint16_t themeColor = bruceConfig.priColor;
+    const uint8_t red = ((themeColor >> 11) & 0x1F) * 255 / 31;
+    const uint8_t green = ((themeColor >> 5) & 0x3F) * 255 / 63;
+    const uint8_t blue = (themeColor & 0x1F) * 255 / 31;
+    const CRGB themeLedColor(red, green, blue);
+
+    ledEffects(false);
+    if (themeColor != lastThemeColor) {
+        lastThemeColor = themeColor;
+        lastOutputColor = CRGB::Black;
+    }
+
+#if defined(ANALOG_BAT_PIN)
+    if (now - lastBatteryCheck >= 5000) {
+        lastBatteryCheck = now;
+        const float multiplier =
+#if defined(ANALOG_BAT_MULTIPLIER)
+            ANALOG_BAT_MULTIPLIER;
+#else
+            2.0f;
+#endif
+        const float batteryMv = analogReadMilliVolts(ANALOG_BAT_PIN) * multiplier;
+        lowBattery = batteryMv > 0 &&
+                     (batteryMv < 3400.0f || getBattery() < 20);
+        if (!lowBattery) nextWarningAt = 0;
+    }
+#endif
+
+    CRGB outputColor = themeLedColor;
+    if (lowBattery) {
+        if (nextWarningAt == 0 || now - nextWarningAt >= 60000) {
+            warningStartedAt = now;
+            nextWarningAt = now;
+        }
+        if (now - warningStartedAt < 3000 && ((now - warningStartedAt) / 250) % 2 == 0) {
+            outputColor = CRGB::Red;
+        } else if (now - warningStartedAt < 3000) {
+            outputColor = CRGB::Black;
+        }
+    }
+
+    if (!outputInitialized || outputColor != lastOutputColor) {
+        setLedColor(outputColor);
+        lastOutputColor = outputColor;
+        outputInitialized = true;
+    }
+}
+#endif
 
 void drawStatusBar() {
     if (bruceConfig.theme.border) {

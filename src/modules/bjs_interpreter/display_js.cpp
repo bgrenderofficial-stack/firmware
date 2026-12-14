@@ -778,6 +778,9 @@ JSValue native_createSprite(JSContext *ctx, JSValue *this_val, int argc, JSValue
         free(d);
         return JS_ThrowOutOfMemory(ctx);
     }
+#if defined(USE_TFT_ESPI)
+    d->sprite->nativeSprite()->setAttribute(PSRAM_ENABLE, true);
+#endif
     d->sprite->setColorDepth(colorDepth);
     d->sprite->createSprite(width, height, frames);
 #else

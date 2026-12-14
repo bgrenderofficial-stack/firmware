@@ -27,6 +27,9 @@ extern bool (*gridPageTapHandler)(int x, int y, int currentIndex, int &newIndex)
 void panelSleep(bool on);
 void turnOffDisplay();
 bool wakeUpScreen();
+#if defined(BRUCE_THEME_STATUS_LED)
+void updateThemeLed();
+#endif
 
 struct Opt_Coord {
     uint16_t x = 0;

@@ -29,6 +29,9 @@ void initSprites() {
 
     // menu_op para desenhar o tubarao
     sprite.deleteSprite();
+#if defined(USE_TFT_ESPI)
+    sprite.nativeSprite()->setAttribute(PSRAM_ENABLE, true);
+#endif
     sprite.createSprite(32, 30);
     sprite.fillScreen(bruceConfig.bgColor);
     sprite.fillEllipse(19, 17, 10, 5, TFT_DARKGREY);
@@ -41,6 +44,9 @@ void initSprites() {
 
     // draw para desenhar o peixe
     draw.deleteSprite();
+#if defined(USE_TFT_ESPI)
+    draw.nativeSprite()->setAttribute(PSRAM_ENABLE, true);
+#endif
     draw.createSprite(20, 8);
     draw.fillScreen(bruceConfig.bgColor);
     draw.fillEllipse(6, 4, 6, 3, TFT_ORANGE);
