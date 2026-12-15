@@ -205,6 +205,9 @@ void begin_storage() {
 void _setup_gpio() __attribute__((weak));
 void _setup_gpio() {}
 
+void _early_setup_gpio() __attribute__((weak));
+void _early_setup_gpio() {}
+
 /*********************************************************************
  **  Function: _post_setup_gpio()
  **  Sets up a weak (empty) function to be replaced by /ports/* /interface.h
@@ -465,6 +468,8 @@ void startup_sound() {
  **  Where the devices are started and variables set
  *********************************************************************/
 void setup() {
+    _early_setup_gpio();
+
     bool psramStarted = psramInit();
     if (psramFound()) {
         heap_caps_malloc_extmem_enable(64);

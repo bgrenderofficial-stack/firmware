@@ -1192,7 +1192,7 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
             float rowPosition = slot + direction * (1.0f - progress);
             int itemCenterY = middle + (int)(rowPosition * rowPitch);
             bool selected = rowPosition > -0.5f && rowPosition < 0.5f;
-            int textSize = selected ? 2 : FP;
+            int textSize = selected ? FM : FP;
             int textHeight = textSize * LH;
             int textTop = itemCenterY - textHeight / 2;
             if (textTop < contentTop || textTop + textHeight > contentBottom) continue;
@@ -1207,7 +1207,8 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
                 while (!label.isEmpty() && tft.textWidth(label + "...", SMOOTH_FONT) > textMaxWidth) {
                     label.remove(label.length() - 1);
                 }
-                label += "...";
+                if (tft.textWidth("...", SMOOTH_FONT) <= textMaxWidth) label += "...";
+                else label = "";
             }
             tft.drawCentreString(label, tftWidth / 2, textTop, SMOOTH_FONT);
             if (selected) {

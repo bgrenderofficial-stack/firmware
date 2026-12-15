@@ -6,6 +6,17 @@ static DeviceButtons buttonsCfg() {
     return DeviceButtons{PREV_BTN, NEXT_BTN};
 }
 
+void _early_setup_gpio() {
+    pinMode(10, OUTPUT);
+    digitalWrite(10, HIGH); // CC1101 CS
+    pinMode(14, OUTPUT);
+    digitalWrite(14, HIGH); // NRF24L01 CS
+    pinMode(8, OUTPUT);
+    digitalWrite(8, LOW); // NRF24L01 CE
+    pinMode(46, OUTPUT);
+    digitalWrite(46, HIGH); // SD card CS
+}
+
 /***************************************************************************************
 ** Function name: _setup_gpio()
 ** Location: main.cpp
