@@ -430,7 +430,7 @@ void init_led() {
     beginLed();
 #if defined(BRUCE_THEME_STATUS_LED)
     ledEffects(false);
-    setLedBrightness(12);
+    setLedBrightness(12); // 12% maps to approximately 30/255 in the LED driver.
     updateThemeLed();
 #endif
 #endif

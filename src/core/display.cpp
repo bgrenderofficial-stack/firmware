@@ -769,8 +769,14 @@ int loopOptions(
         if (menuType == MENU_TYPE_MAIN && mainMenuGridColumns > 1 &&
             mainMenuGridColumns < static_cast<int>(options.size())) {
             int rowStep = 0;
-            if (check(UpPress)) rowStep = -1;
-            else if (check(DownPress)) rowStep = 1;
+            if (check(UpPress)) {
+                rowStep = -1;
+                NextPress = false;
+            } else if (check(DownPress)) {
+                rowStep = 1;
+                PrevPress = false;
+                DownPress = false;
+            }
 
             if (rowStep != 0) {
                 int size = static_cast<int>(options.size());
@@ -822,8 +828,19 @@ int loopOptions(
         } else
 #endif
         {
-            if (PrevPress || check(UpPress)) {
+            if (PrevPress || (!NextPress && check(UpPress))) {
                 devModeCounter = 0;
+#if defined(ESP32S3_ST7789_INSTANT_NAV)
+                PrevPress = false;
+                UpPress = false;
+                DownPress = false;
+                NextPress = false;
+                int prevEnabled = findNextEnabled(index, -1);
+                if (prevEnabled >= 0) index = prevEnabled;
+                redraw = true;
+#else
+                if (PrevPress) DownPress = false;
+                else NextPress = false;
 #ifdef HAS_KEYBOARD
                 check(PrevPress);
                 int prevEnabled = findNextEnabled(index, -1);
@@ -862,9 +879,14 @@ int loopOptions(
                     redraw = true;
                 }
 #endif
+#endif
             }
             /* DW Btn to next item */
             if (check(NextPress) || check(DownPress)) {
+                if (NextPress) UpPress = false;
+                else PrevPress = false;
+                NextPress = false;
+                DownPress = false;
                 int nextEnabled = findNextEnabled(index, +1);
                 if (nextEnabled >= 0) {
                     if (!bruceConfig.devMode && nextEnabled <= index) devModeCounter++;

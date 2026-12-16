@@ -7,14 +7,14 @@ static DeviceButtons buttonsCfg() {
 }
 
 void _early_setup_gpio() {
+    pinMode(46, OUTPUT);
+    digitalWrite(46, HIGH); // SD card CS
     pinMode(10, OUTPUT);
     digitalWrite(10, HIGH); // CC1101 CS
     pinMode(14, OUTPUT);
     digitalWrite(14, HIGH); // NRF24L01 CS
-    pinMode(8, OUTPUT);
-    digitalWrite(8, LOW); // NRF24L01 CE
-    pinMode(46, OUTPUT);
-    digitalWrite(46, HIGH); // SD card CS
+    pinMode(7, OUTPUT);
+    digitalWrite(7, LOW); // NRF24L01 CE
 }
 
 /***************************************************************************************
@@ -23,17 +23,17 @@ void _early_setup_gpio() {
 ** Description:   initial setup for the device
 ***************************************************************************************/
 void _setup_gpio() {
-    bruceConfigPins.i2c_bus = {(gpio_num_t)8, (gpio_num_t)46}; // sda, scl (Grove); GPIO8 is shared with NRF24 CE
+    bruceConfigPins.i2c_bus = {(gpio_num_t)8, (gpio_num_t)46}; // sda, scl (Grove)
     bruceConfigPins.rfTx = 3;
     bruceConfigPins.rfRx = 46;
     bruceConfigPins.irTx = 1;
     bruceConfigPins.irRx = 2;
     bruceConfigPins.rotation = 1;
-    bruceConfigPins.uart_bus = {(gpio_num_t)46, (gpio_num_t)8};   // rx, tx
-    bruceConfigPins.gps_bus = {(gpio_num_t)46, (gpio_num_t)8};    // rx, tx
-    bruceConfigPins.badusb_bus = {(gpio_num_t)46, (gpio_num_t)8}; // rx, tx (CH9329)
+    bruceConfigPins.uart_bus = {(gpio_num_t)44, (gpio_num_t)43};   // rx, tx
+    bruceConfigPins.gps_bus = {(gpio_num_t)44, (gpio_num_t)43};    // rx, tx
+    bruceConfigPins.badusb_bus = {(gpio_num_t)44, (gpio_num_t)43}; // rx, tx (CH9329)
 
-    // Radio modules share a separate SPI bus; keep it clear of the display and module controls.
+    // Keep the generic SPI bus clear of the dedicated CC1101 and NRF24L01 buses.
     bruceConfigPins.outer_bus = {
         (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, GPIO_NUM_NC
     }; // sck,miso,mosi,cs
@@ -41,14 +41,16 @@ void _setup_gpio() {
         (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, GPIO_NUM_NC
     }; // sck,miso,mosi,cs
     bruceConfigPins.CC1101_bus = {
-        (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, (gpio_num_t)10, (gpio_num_t)9, GPIO_NUM_NC
+        (gpio_num_t)19, (gpio_num_t)47, (gpio_num_t)38, (gpio_num_t)10, (gpio_num_t)9, GPIO_NUM_NC
     }; // sck,miso,mosi,cs,gdo0,gdo2
     bruceConfigPins.NRF24_bus = {
-        (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, (gpio_num_t)14, (gpio_num_t)8
+        (gpio_num_t)42, (gpio_num_t)40, (gpio_num_t)41, (gpio_num_t)14, (gpio_num_t)7
     }; // sck,miso,mosi,cs,ce
 
     hal_buttons_init(buttonsCfg(), 2);
+    pinMode(PREV_BTN, INPUT_PULLUP);
     pinMode(SEL_BTN, INPUT_PULLUP);
+    pinMode(NEXT_BTN, INPUT_PULLUP);
 }
 
 void _late_setup_gpio() {
@@ -67,19 +69,14 @@ void _late_setup_gpio() {
                                                                     ** Handles the variables PrevPress, NextPress, SelPress, AnyKeyPress and EscPress
                                                                     **********************************************************************/
 void InputHandler(void) {
-    constexpr uint32_t kDebounceMs = 15;
-    constexpr uint32_t kComboWindowMs = 80;
-    constexpr uint32_t kLongPressMs = 350;
+    constexpr uint32_t kDebounceMs = 180;
+    constexpr uint32_t kComboWindowMs = 60;
 
     struct ButtonState {
-        bool raw = false;
+        bool rawDown = false;
         bool down = false;
-        bool pending = false;
-        bool combo = false;
-        bool longPressSent = false;
         uint32_t rawChangedAt = 0;
         uint32_t pressedAt = 0;
-        uint32_t releasedAt = 0;
     };
 
     static ButtonState left;
@@ -91,57 +88,48 @@ void InputHandler(void) {
 
     auto updateState = [now](int pin, ButtonState &state) {
         const bool rawDown = digitalRead(pin) == LOW;
-        if (rawDown != state.raw) {
-            state.raw = rawDown;
+        if (rawDown != state.rawDown) {
+            state.rawDown = rawDown;
             state.rawChangedAt = now;
+            if (rawDown) state.pressedAt = now;
         }
-        if (state.raw != state.down && now - state.rawChangedAt >= kDebounceMs) {
-            state.down = state.raw;
-            return true;
+        if (state.rawDown != state.down && now - state.rawChangedAt >= kDebounceMs) {
+            state.down = state.rawDown;
+            return state.down;
         }
         return false;
     };
 
-    const bool leftChanged = updateState(PREV_BTN, left);
-    const bool rightChanged = updateState(NEXT_BTN, right);
-    const bool selectChanged = updateState(SEL_BTN, select);
-    bool anyKeyDown = false;
+    const bool leftPressed = updateState(PREV_BTN, left);
+    const bool rightPressed = updateState(NEXT_BTN, right);
+    const bool selectPressed = updateState(SEL_BTN, select);
+    bool anyKeyDown = leftPressed || rightPressed || selectPressed;
 
-    if (leftChanged && left.down) {
-        left.pressedAt = now;
-        left.pending = true;
-        left.longPressSent = false;
-        left.combo = false;
-        anyKeyDown = true;
-        if (right.pending && now - right.pressedAt <= kComboWindowMs) {
-            left.combo = right.combo = true;
-            left.pending = right.pending = false;
+    if (!comboActive && (leftPressed || rightPressed) && left.rawDown && right.rawDown) {
+        const uint32_t pressDelta = left.pressedAt > right.pressedAt
+                                        ? left.pressedAt - right.pressedAt
+                                        : right.pressedAt - left.pressedAt;
+        if (pressDelta <= kComboWindowMs) {
             comboActive = true;
             EscPress = true;
+            PrevPress = false;
+            DownPress = false;
+            NextPress = false;
+            UpPress = false;
         }
-    } else if (leftChanged) {
-        left.releasedAt = now;
+    } else if (!comboActive) {
+        if (leftPressed) {
+            PrevPress = true;
+            DownPress = true;
+        }
+        if (rightPressed) {
+            NextPress = true;
+            UpPress = true;
+        }
     }
 
-    if (rightChanged && right.down) {
-        right.pressedAt = now;
-        right.pending = true;
-        right.longPressSent = false;
-        right.combo = false;
-        anyKeyDown = true;
-        if (left.pending && now - left.pressedAt <= kComboWindowMs) {
-            left.combo = right.combo = true;
-            left.pending = right.pending = false;
-            comboActive = true;
-            EscPress = true;
-        }
-    } else if (rightChanged) {
-        right.releasedAt = now;
-    }
-
-    if (selectChanged && select.down) {
+    if (selectPressed) {
         SelPress = true;
-        anyKeyDown = true;
     }
 
     if (anyKeyDown) {
@@ -152,34 +140,8 @@ void InputHandler(void) {
     if (comboActive) {
         if (!left.down && !right.down) {
             comboActive = false;
-            left.combo = right.combo = false;
-            left.pending = right.pending = false;
         }
-        return;
     }
-
-    auto handleNavigation = [now](ButtonState &state, bool isLeft) {
-        if (!state.pending || state.combo || now - state.pressedAt <= kComboWindowMs) return;
-
-        const uint32_t heldMs = state.down ? now - state.pressedAt : state.releasedAt - state.pressedAt;
-        if (heldMs >= kLongPressMs) {
-            if (!state.longPressSent) {
-                if (isLeft) UpPress = true;
-                else DownPress = true;
-                state.longPressSent = true;
-                state.pending = false;
-                AnyKeyPress = true;
-            }
-        } else if (!state.down) {
-            if (isLeft) PrevPress = true;
-            else NextPress = true;
-            state.pending = false;
-            AnyKeyPress = true;
-        }
-    };
-
-    handleNavigation(left, true);
-    handleNavigation(right, false);
 }
 
                                                                     /*********************************************************************
