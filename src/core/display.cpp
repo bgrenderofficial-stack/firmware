@@ -1235,7 +1235,7 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
             tft.drawCentreString(label, tftWidth / 2, textTop, SMOOTH_FONT);
             if (selected) {
                 int textWidth = min(
-                    tft.textWidth(label, SMOOTH_FONT),
+                    static_cast<int>(tft.textWidth(label, SMOOTH_FONT)),
                     tftWidth - 2 * (BORDER_OFFSET_FROM_SCREEN_EDGE + 1)
                 );
                 tft.drawFastHLine(
