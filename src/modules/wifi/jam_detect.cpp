@@ -132,8 +132,8 @@ void jam_detect_setup() {
                 returnToMenu = true;
                 break;
             }
-            if (check(UpPress) && threshold < 250) threshold += 5;
-            if (check(DownPress) && threshold > 5) threshold -= 5;
+            if ((check(PrevPress) || check(UpPress)) && threshold < 250) threshold += 5;
+            if ((check(NextPress) || check(DownPress)) && threshold > 5) threshold -= 5;
 
             // live extrapolated rate for the deauths seen so far this window
             uint32_t live = (uint32_t)jd_deauth * 1000UL / JD_DWELL;

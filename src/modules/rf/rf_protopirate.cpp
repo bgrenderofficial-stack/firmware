@@ -538,9 +538,6 @@ class ProtoPirate {
         uint32_t started = millis();
         rf_clear_nav_state();
         for (;;) {
-#ifdef HAS_3_BUTTONS
-            if (EscPress && PrevPress) EscPress = false;
-#endif
             if (check(EscPress)) {
                 if (!lastUnknown.rawData().isEmpty()) remember(lastUnknown);
                 return;

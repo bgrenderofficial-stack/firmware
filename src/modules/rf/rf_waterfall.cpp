@@ -188,13 +188,13 @@ void rf_waterfall_run() {
         }
 
         // Pan the whole window and refresh the ruler + peak history.
-        if (check(UpPress) || check(NextPress)) {
+        if (check(UpPress) || check(PrevPress)) {
             f_start += step;
             f_end += step;
             memset(envPeak, 0, plotW);
             drawRuler();
             delay(80);
-        } else if (check(DownPress) || check(PrevPress)) {
+        } else if (check(DownPress) || check(NextPress)) {
             f_start -= step;
             f_end -= step;
             memset(envPeak, 0, plotW);

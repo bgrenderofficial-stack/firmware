@@ -281,7 +281,11 @@ int8_t displayMessage(
     bool redraw = true;
 
     while (true) {
-        if (check(PrevPress) || check(EscPress)) {
+        if (check(EscPress)) {
+            selected = 0;
+            break;
+        }
+        if (check(PrevPress)) {
             selected = (selected - 1 + totalButtons) % totalButtons; // Cycle backward
             redraw = true;
         }
@@ -759,9 +763,6 @@ int loopOptions(
             String txt = options[index].label;
             displayScrollingText(txt, coord, true);
         }
-#ifdef HAS_3_BUTTONS
-        if (EscPress && PrevPress) EscPress = false;
-#endif
         if (menuType != MENU_TYPE_MAIN && check(EscPress)) {
             index = -1;
             break;

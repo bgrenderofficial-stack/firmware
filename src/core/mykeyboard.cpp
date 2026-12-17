@@ -588,10 +588,6 @@ String generalKeyboard(
 
     tft.fillScreen(bruceConfig.bgColor); // reset the screen
 
-    uint8_t longNextPress = 0;
-    uint8_t longPrevPress = 0;
-    unsigned long LongPressTmp = millis();
-
     // main loop
     while (1) {
         if (redraw) {
@@ -834,7 +830,6 @@ String generalKeyboard(
             /* Next-Prev Btns to move in X axis (right-left) */
             else if (check(NextPress)) {
                 NextPress = false;
-                longNextPress = false;
                 x++;
                 if ((y < 0 && x >= buttons_number) || x >= KeyboardWidth) x = 0;
                 redraw = true;
@@ -842,7 +837,6 @@ String generalKeyboard(
             /* Down-Up Btns to move in Y axis */
             else if (check(PrevPress)) {
                 PrevPress = false;
-                longPrevPress = false;
                 x--;
                 if (y < 0 && x >= buttons_number) x = buttons_number - 1;
                 else if (x < 0) x = KeyboardWidth - 1;
@@ -1011,92 +1005,37 @@ String generalKeyboard(
                 redraw = true;
             }
 #elif defined(HAS_3_BUTTONS) // StickCs and Core
-            if (check(SelPress)) {
+            if (check(EscPress)) {
+                current_text = "\x1B";
+                break;
+            } else if (check(SelPress)) {
                 selection_made = true;
             } else {
-                /* Down Btn to move in X axis (to the right) */
-                if (longNextPress || NextPress) {
-                    unsigned long now = millis();
-                    if (!longNextPress) {
-                        longNextPress = 1;
-                        LongPress = true;
-                        LongPressTmp = now;
-                    }
-                    delay(1); // does not work without it
-                    // Check if the button is held long enough (long press)
-                    if (now - LongPressTmp > 300) {
-                        x--; // Long press action
-                        longNextPress = 2;
-                        LongPress = false;
-                        check(NextPress);
-                        LongPressTmp = now;
-                    } else if (!NextPress) {
-                        if (longNextPress != 2) x++; // Short press action
-                        longNextPress = 0;
-                    } else {
-                        continue;
-                    }
-                    LongPress = false;
-                    // delay(10);
-                    if (y < 0 && x >= buttons_number) x = 0;
-                    if (x >= KeyboardWidth) x = 0;
-                    else if (x < 0) x = KeyboardWidth - 1;
+                const bool movedNext = check(NextPress);
+                const bool movedPrev = !movedNext && check(PrevPress);
+                if (movedNext || movedPrev) {
+                    const int direction = movedNext ? 1 : -1;
+                    const int totalPositions = buttons_number + KeyboardHeight * KeyboardWidth;
+                    const int currentPosition = y < 0 ? x : buttons_number + y * KeyboardWidth + x;
+                    int position = currentPosition;
 
-                    // Skip over keys with '\0' value
-                    if (y >= 0 && y < KeyboardHeight && x >= 0 && x < KeyboardWidth) {
-                        while (keys[y][x][caps] == '\0') {
-                            x++;
-                            if (x >= KeyboardWidth) {
-                                x = 0;
-                                y++;
-                                if (y >= KeyboardHeight) {
-                                    y = -1;
-                                    break;
-                                }
-                            }
+                    for (int i = 0; i < totalPositions; i++) {
+                        position = (position + direction + totalPositions) % totalPositions;
+                        if (position < buttons_number) {
+                            y = -1;
+                            x = position;
+                            break;
+                        }
+
+                        const int keyPosition = position - buttons_number;
+                        const int keyY = keyPosition / KeyboardWidth;
+                        const int keyX = keyPosition % KeyboardWidth;
+                        if (keys[keyY][keyX][caps] != '\0') {
+                            y = keyY;
+                            x = keyX;
+                            break;
                         }
                     }
-
-                    redraw = true;
-                }
-                /* UP Btn to move in Y axis (Downwards) */
-                if (longPrevPress || PrevPress) {
-                    unsigned long now = millis();
-                    if (!longPrevPress) {
-                        longPrevPress = 1;
-                        LongPress = true;
-                        LongPressTmp = now;
-                    }
-                    delay(1); // does not work without it
-                    // Check if the button is held long enough (long press)
-                    if (now - LongPressTmp > 300) {
-                        y--; // Long press action
-                        longPrevPress = 2;
-                        LongPress = false;
-                        check(PrevPress);
-                        LongPressTmp = now;
-                    } else if (!PrevPress) {
-                        if (longPrevPress != 2) y++; // Short press action
-                        longPrevPress = 0;
-                    } else {
-                        continue;
-                    }
-                    LongPress = false;
-                    if (y >= KeyboardHeight) {
-                        y = -1;
-                    } else if (y < -1) y = KeyboardHeight - 1;
-
-                    // Skip over keys with '\0' value
-                    if (y >= 0 && y < KeyboardHeight && x >= 0 && x < KeyboardWidth) {
-                        while (keys[y][x][caps] == '\0') {
-                            y++;
-                            if (y >= KeyboardHeight) {
-                                y = -1;
-                                break;
-                            }
-                        }
-                    }
-
                     redraw = true;
                 }
             }

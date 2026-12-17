@@ -91,8 +91,10 @@ void channel_analyzer_setup() {
             returnToMenu = true;
             break;
         }
-        if (check(UpPress) && dwell < 1000) dwell += 100;  // longer dwell = more accurate
-        if (check(DownPress) && dwell > 150) dwell -= 100; // shorter dwell = faster sweep
+        if ((check(PrevPress) || check(UpPress)) && dwell < 1000)
+            dwell += 100; // longer dwell = more accurate
+        if ((check(NextPress) || check(DownPress)) && dwell > 150)
+            dwell -= 100; // shorter dwell = faster sweep
 
         uint8_t ch = CA_CHANNELS[idx];
         esp_wifi_set_channel(ch, WIFI_SECOND_CHAN_NONE);

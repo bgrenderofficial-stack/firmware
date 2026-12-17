@@ -97,11 +97,6 @@ void RFScan::setup() {
 // caller must break out of its loop: `exitRequested` to leave the feature,
 // `restartScan` to re-init the radio after the menu changed something.
 bool RFScan::handle_list_input() {
-#ifdef HAS_3_BUTTONS
-    // Prev and Esc share the same physical button on these boards, so a Prev tap
-    // also raises EscPress. Drop it, otherwise scrolling up would quit the scan.
-    if (EscPress && PrevPress) EscPress = false;
-#endif
     if (EscPress || exitRequested) {
         RF_DBG("RFScan exit: esc=%d exitRequested=%d", (int)EscPress, (int)exitRequested);
         check(EscPress);

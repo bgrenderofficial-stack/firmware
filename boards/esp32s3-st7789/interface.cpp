@@ -69,78 +69,73 @@ void _late_setup_gpio() {
                                                                     ** Handles the variables PrevPress, NextPress, SelPress, AnyKeyPress and EscPress
                                                                     **********************************************************************/
 void InputHandler(void) {
-    constexpr uint32_t kDebounceMs = 180;
-    constexpr uint32_t kComboWindowMs = 60;
+    constexpr uint32_t kDirectionalDebounceMs = 160;
+    constexpr uint32_t kSelectDebounceMs = 30;
+    constexpr uint32_t kLongSelectMs = 2000;
 
     struct ButtonState {
         bool rawDown = false;
         bool down = false;
         uint32_t rawChangedAt = 0;
         uint32_t pressedAt = 0;
+        bool longPressTriggered = false;
     };
 
     static ButtonState left;
     static ButtonState right;
     static ButtonState select;
-    static bool comboActive = false;
 
     const uint32_t now = millis();
 
-    auto updateState = [now](int pin, ButtonState &state) {
+    auto updateState = [now](int pin, ButtonState &state, uint32_t debounceMs) {
         const bool rawDown = digitalRead(pin) == LOW;
         if (rawDown != state.rawDown) {
             state.rawDown = rawDown;
             state.rawChangedAt = now;
-            if (rawDown) state.pressedAt = now;
+            if (rawDown) {
+                state.pressedAt = now;
+                state.longPressTriggered = false;
+            }
         }
-        if (state.rawDown != state.down && now - state.rawChangedAt >= kDebounceMs) {
+        if (state.rawDown != state.down && now - state.rawChangedAt >= debounceMs) {
             state.down = state.rawDown;
-            return state.down;
+            return state.down ? 1 : -1;
         }
-        return false;
+        return 0;
     };
 
-    const bool leftPressed = updateState(PREV_BTN, left);
-    const bool rightPressed = updateState(NEXT_BTN, right);
-    const bool selectPressed = updateState(SEL_BTN, select);
-    bool anyKeyDown = leftPressed || rightPressed || selectPressed;
+    const int leftEvent = updateState(PREV_BTN, left, kDirectionalDebounceMs);
+    const int rightEvent = updateState(NEXT_BTN, right, kDirectionalDebounceMs);
+    const int selectEvent = updateState(SEL_BTN, select, kSelectDebounceMs);
+    const bool leftPressed = leftEvent == 1;
+    const bool rightPressed = rightEvent == 1;
+    const bool selectPressed = selectEvent == 1;
+    bool backPressed = false;
 
-    if (!comboActive && (leftPressed || rightPressed) && left.rawDown && right.rawDown) {
-        const uint32_t pressDelta = left.pressedAt > right.pressedAt
-                                        ? left.pressedAt - right.pressedAt
-                                        : right.pressedAt - left.pressedAt;
-        if (pressDelta <= kComboWindowMs) {
-            comboActive = true;
-            EscPress = true;
-            PrevPress = false;
-            DownPress = false;
-            NextPress = false;
-            UpPress = false;
-        }
-    } else if (!comboActive) {
-        if (leftPressed) {
-            PrevPress = true;
-            DownPress = true;
-        }
-        if (rightPressed) {
-            NextPress = true;
-            UpPress = true;
+    if (leftPressed) PrevPress = true;
+    if (rightPressed) NextPress = true;
+
+    if (select.down && !select.longPressTriggered && now - select.pressedAt >= kLongSelectMs) {
+        EscPress = true;
+        select.longPressTriggered = true;
+        backPressed = true;
+    }
+    if (selectEvent == -1) {
+        const uint32_t heldMs = select.rawChangedAt - select.pressedAt;
+        if (select.longPressTriggered || heldMs >= kLongSelectMs) {
+            if (!select.longPressTriggered) {
+                EscPress = true;
+                backPressed = true;
+            }
+            select.longPressTriggered = true;
+        } else {
+            SelPress = true;
         }
     }
 
-    if (selectPressed) {
-        SelPress = true;
-    }
-
-    if (anyKeyDown) {
+    if (leftPressed || rightPressed || selectPressed || selectEvent == -1 || backPressed) {
         AnyKeyPress = true;
         wakeUpScreen();
-    }
-
-    if (comboActive) {
-        if (!left.down && !right.down) {
-            comboActive = false;
-        }
     }
 }
 

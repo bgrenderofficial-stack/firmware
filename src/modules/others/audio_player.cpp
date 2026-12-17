@@ -234,7 +234,7 @@ bool showVolumeControl(uint8_t &currentVolume) {
 
         bool needsRedraw = false;
 
-        if (check(NextPress) || check(UpPress)) {
+        if (check(PrevPress) || check(UpPress)) {
             if (tempVolume < 100) {
                 tempVolume += 10;
                 if (tempVolume > 100) tempVolume = 100;
@@ -243,7 +243,7 @@ bool showVolumeControl(uint8_t &currentVolume) {
             }
         }
 
-        if (check(PrevPress) || check(DownPress)) {
+        if (check(NextPress) || check(DownPress)) {
             if (tempVolume >= 5) {
                 tempVolume -= 5;
             } else {

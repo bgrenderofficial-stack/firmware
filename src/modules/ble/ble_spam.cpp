@@ -999,7 +999,6 @@ static int bleSpamListLoop(
             state.redraw = false;
         }
 
-        if (EscPress && PrevPress) EscPress = false;
         if (check(EscPress)) return -1;
 
         if (check(NextPress)) {
@@ -1776,7 +1775,6 @@ bleSpamConfigScreen(const BleSpamSelection &selection, BleSpamConfig &config, bo
             redrawRows = false;
         }
 
-        if (EscPress && PrevPress) EscPress = false;
         if (check(EscPress)) {
             if (editState.editing) {
                 switch (editState.edit_row) {
@@ -1954,7 +1952,6 @@ static bool bleSpamStoppedPrompt(const BleSpamSelection &selection, uint32_t sen
             redraw = false;
         }
 
-        if (EscPress && PrevPress) EscPress = false;
         if (check(EscPress)) return false;
 
         if (check(NextPress)) {
@@ -2013,7 +2010,6 @@ static void bleSpamRunScreen(const BleSpamSelection &selection, BleSpamConfig &c
                 lastBlink = now;
             }
 
-            if (EscPress && PrevPress) EscPress = false;
             if (check(EscPress)) {
                 if (editState.editing) {
                     switch (editState.edit_row) {
@@ -2140,7 +2136,6 @@ static int bleSpamTwoOptionPrompt(const String &title, const char *opt0, const c
             }
             redraw = false;
         }
-        if (EscPress && PrevPress) EscPress = false;
         if (check(EscPress)) return -1;
         if (check(NextPress)) {
             cursor = (cursor + 1) % 2;
