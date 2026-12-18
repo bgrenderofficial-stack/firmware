@@ -55,17 +55,28 @@ bool nrf_start(NRF24_MODE mode) {
         bruceConfigPins.NRF24_bus.cs
     );
     if (!NRFSPI) {
+#if defined(BRUCE_ESP32S3_ST7789_SPI_REMAP)
+        Serial.println("Failed configuring NRF24 SPI routing");
+        if (sdcardMounted) setupSdCard();
+        return false;
+#else
         Serial.println("No hardware SPI bus available for NRF24, falling back to default SPI");
         NRFSPI = &SPI;
+#endif
     }
     delay(10);
 
     nrfSPIActive = true;
-    if (NRFradio.begin(
-            NRFSPI,
-            rf24_gpio_pin_t(bruceConfigPins.NRF24_bus.io0),
-            rf24_gpio_pin_t(bruceConfigPins.NRF24_bus.cs)
-        )) {
+#if defined(BRUCE_ESP32S3_ST7789_SPI_REMAP)
+    const bool radioStarted = NRFradio.begin(
+        &SPI, rf24_gpio_pin_t(bruceConfigPins.NRF24_bus.io0), rf24_gpio_pin_t(bruceConfigPins.NRF24_bus.cs)
+    );
+#else
+    const bool radioStarted = NRFradio.begin(
+        NRFSPI, rf24_gpio_pin_t(bruceConfigPins.NRF24_bus.io0), rf24_gpio_pin_t(bruceConfigPins.NRF24_bus.cs)
+    );
+#endif
+    if (radioStarted) {
         result = true;
     } else {
         nrf_restoreSDCardBus();

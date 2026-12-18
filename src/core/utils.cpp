@@ -186,22 +186,27 @@ void showDeviceInfo() {
     area.addLine("IR RX: " + String(bruceConfigPins.irRx));
     area.addLine("");
 
-    auto addSpiBusLine = [&](const char *label, const BruceConfigPins::SPIPins &bus) {
-        area.addLine(
-            String(label) + ": " + String(bus.miso) + ", " + String(bus.mosi) + ", " + String(bus.sck) +
-            ", " + String(bus.cs) + ", " + String(bus.io0) + ", " + String(bus.io2)
-        );
+    auto addSpiBusLine = [&](const char *label, const BruceConfigPins::SPIPins &bus, const char *control) {
+        String line = String(label) + ": MISO=" + String(bus.miso) + ", MOSI=" + String(bus.mosi) +
+                      ", SCK=" + String(bus.sck) + ", CS=" + String(bus.cs);
+        if (control) {
+            line += ", ";
+            line += control;
+            line += "=";
+            line += String(bus.io0);
+        }
+        area.addLine(line);
     };
-    area.addLine("SPI buses: MI, MO, SCK, CS, IO0, IO2");
-    addSpiBusLine("Default", bruceConfigPins.outer_bus);
-    addSpiBusLine("CC1101", bruceConfigPins.CC1101_bus);
-    addSpiBusLine("nRF24", bruceConfigPins.NRF24_bus);
-    addSpiBusLine("PN532", bruceConfigPins.PN532_bus);
-    addSpiBusLine("SDCard", bruceConfigPins.SDCARD_bus);
+    area.addLine("SPI pins");
+    addSpiBusLine("Default", bruceConfigPins.outer_bus, nullptr);
+    addSpiBusLine("CC1101", bruceConfigPins.CC1101_bus, "GDO0");
+    addSpiBusLine("nRF24", bruceConfigPins.NRF24_bus, "CE");
+    addSpiBusLine("PN532", bruceConfigPins.PN532_bus, nullptr);
+    addSpiBusLine("SDCard", bruceConfigPins.SDCARD_bus, nullptr);
 #if !defined(LITE_VERSION)
-    addSpiBusLine("ST25R", bruceConfigPins.ST25R_bus);
-    addSpiBusLine("W5500", bruceConfigPins.W5500_bus);
-    addSpiBusLine("LoRa", bruceConfigPins.LoRa_bus);
+    addSpiBusLine("ST25R", bruceConfigPins.ST25R_bus, nullptr);
+    addSpiBusLine("W5500", bruceConfigPins.W5500_bus, nullptr);
+    addSpiBusLine("LoRa", bruceConfigPins.LoRa_bus, nullptr);
 #endif
     area.addLine("");
 

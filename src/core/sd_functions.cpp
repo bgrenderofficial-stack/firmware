@@ -76,6 +76,17 @@ bool setupSdCard(uint8_t maxFiles) {
             bruceConfigPins.SDCARD_bus.sck, bruceConfigPins.SDCARD_bus.miso, bruceConfigPins.SDCARD_bus.mosi,
             bruceConfigPins.SDCARD_bus.cs
         );
+#if defined(BRUCE_ESP32S3_ST7789_SPI_REMAP)
+        if (bus == nullptr) {
+            Serial.println("Failed configuring SD card SPI routing");
+            result = false;
+        } else if (sdcardMounted) {
+            return true;
+        } else if (!SD.begin((int8_t)bruceConfigPins.SDCARD_bus.cs, *bus, 4000000UL, "/sd", maxFiles)) {
+            Serial.println("SDCard SPI mount failed");
+            result = false;
+        }
+#else
         if (sdcardMounted) {
             if (bus == &sdcardSPI) {
                 releaseSPIBus();
@@ -94,7 +105,7 @@ bool setupSdCard(uint8_t maxFiles) {
             return true;
         }
         if (bus != nullptr && bus != &sdcardSPI) {
-            Serial.println("SDCard in the same Bus as TFT, using TFT SPI instance");
+            Serial.println("SDCard using selected SPI instance");
             if (!SD.begin(bruceConfigPins.SDCARD_bus.cs, *bus, 4000000UL, "/sd", maxFiles)) {
                 result = false;
                 Serial.println("SDCard in the same Bus as TFT, but failed to mount");
@@ -122,6 +133,7 @@ bool setupSdCard(uint8_t maxFiles) {
             }
             Serial.println("SDCard in a different Bus, using sdcardSPI instance");
         }
+#endif
     }
 #endif
 

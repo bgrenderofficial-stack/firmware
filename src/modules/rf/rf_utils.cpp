@@ -254,6 +254,13 @@ bool initRfModule(String mode, float frequency) {
             bruceConfigPins.CC1101_bus.sck, bruceConfigPins.CC1101_bus.miso, bruceConfigPins.CC1101_bus.mosi,
             bruceConfigPins.CC1101_bus.cs
         );
+#if defined(BRUCE_ESP32S3_ST7789_SPI_REMAP)
+        if (!ccSpi) {
+            Serial.println("Failed configuring CC1101 SPI routing");
+            if (sdcardMounted) setupSdCard();
+            return false;
+        }
+#endif
         if (ccSpi) {
             ELECHOUSE_cc1101.setBeginEndLogic(false);
             initCC1101once(ccSpi);

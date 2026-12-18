@@ -627,6 +627,12 @@ static SPIClass *acquireSPIBusInternal(gpio_num_t sck, gpio_num_t miso, gpio_num
     if (mosi == (gpio_num_t)TFT_MOSI) return &tft.getSPIinstance();
 #endif
 
+#if defined(BRUCE_ESP32S3_ST7789_SPI_REMAP)
+    SPI.end();
+    if (!SPI.begin((int8_t)sck, (int8_t)miso, (int8_t)mosi, (int8_t)cs)) return nullptr;
+    return &SPI;
+#endif
+
     // Same physical wiring as the SD card: it is mounted for the whole program lifetime, so its
     // bus is already up and must not be reconfigured.
     if (bruceConfigPins.SDCARD_bus.mosi != GPIO_NUM_NC && mosi == bruceConfigPins.SDCARD_bus.mosi) {
