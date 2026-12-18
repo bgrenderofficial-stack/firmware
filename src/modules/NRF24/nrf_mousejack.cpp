@@ -953,5 +953,6 @@ void nrf_mousejack() {
     };
 
     loopOptions(options, MENU_TYPE_SUBMENU, "MouseJack");
+    nrf_stop();
 }
 #endif

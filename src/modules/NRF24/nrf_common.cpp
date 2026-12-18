@@ -1,10 +1,12 @@
 #include "nrf_common.h"
 #include "../../core/bus_HAL.h"
 #include "../../core/mykeyboard.h"
+#include "../../core/sd_functions.h"
 
 RF24 NRFradio(bruceConfigPins.NRF24_bus.io0, bruceConfigPins.NRF24_bus.cs);
 HardwareSerial NRFSerial = HardwareSerial(2); // Uses UART2 for External NRF's
 SPIClass *NRFSPI;
+static bool nrfSPIActive = false;
 
 void nrf_info() {
     tft.fillScreen(bruceConfig.bgColor);
@@ -43,23 +45,22 @@ bool nrf_start(NRF24_MODE mode) {
 
     if (!CHECK_NRF_SPI(mode)) return result;
 
-    // Always re-assert CE LOW and CS HIGH before begin() — these pins
-    // may have been left in an indeterminate state by the previous session,
-    // especially after stopConstCarrier() which can leave CE HIGH internally.
-    pinMode(bruceConfigPins.NRF24_bus.cs, OUTPUT);
-    digitalWrite(bruceConfigPins.NRF24_bus.cs, HIGH);
+    // Always re-assert CE LOW before begin(); stopConstCarrier() may leave CE HIGH.
     pinMode(bruceConfigPins.NRF24_bus.io0, OUTPUT);
     digitalWrite(bruceConfigPins.NRF24_bus.io0, LOW);
     delay(5); // Let pins settle before SPI traffic
 
-    NRFSPI =
-        acquireSPIBus(bruceConfigPins.NRF24_bus.sck, bruceConfigPins.NRF24_bus.miso, bruceConfigPins.NRF24_bus.mosi);
+    NRFSPI = acquireSPIBus(
+        bruceConfigPins.NRF24_bus.sck, bruceConfigPins.NRF24_bus.miso, bruceConfigPins.NRF24_bus.mosi,
+        bruceConfigPins.NRF24_bus.cs
+    );
     if (!NRFSPI) {
         Serial.println("No hardware SPI bus available for NRF24, falling back to default SPI");
         NRFSPI = &SPI;
     }
     delay(10);
 
+    nrfSPIActive = true;
     if (NRFradio.begin(
             NRFSPI,
             rf24_gpio_pin_t(bruceConfigPins.NRF24_bus.io0),
@@ -67,9 +68,25 @@ bool nrf_start(NRF24_MODE mode) {
         )) {
         result = true;
     } else {
+        nrf_restoreSDCardBus();
         return false;
     }
     return result;
+}
+
+void nrf_restoreSDCardBus() {
+    if (!nrfSPIActive) return;
+    if (sdcardMounted) setupSdCard();
+    nrfSPIActive = false;
+}
+
+void nrf_stop() {
+    if (!nrfSPIActive) return;
+    NRFradio.stopListening();
+    NRFradio.powerDown();
+    digitalWrite(bruceConfigPins.NRF24_bus.io0, LOW);
+    digitalWrite(bruceConfigPins.NRF24_bus.cs, HIGH);
+    nrf_restoreSDCardBus();
 }
 
 NRF24_MODE nrf_setMode() {

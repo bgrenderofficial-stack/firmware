@@ -40,6 +40,9 @@ void _setup_gpio() {
     bruceConfigPins.PN532_bus = {
         (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, GPIO_NUM_NC
     }; // sck,miso,mosi,cs
+    bruceConfigPins.SDCARD_bus = {
+        (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, (gpio_num_t)46
+    }; // sck,miso,mosi,cs
     bruceConfigPins.CC1101_bus = {
         (gpio_num_t)19, (gpio_num_t)47, (gpio_num_t)38, (gpio_num_t)10, (gpio_num_t)9, GPIO_NUM_NC
     }; // sck,miso,mosi,cs,gdo0,gdo2

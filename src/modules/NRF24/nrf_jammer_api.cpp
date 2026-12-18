@@ -32,6 +32,7 @@ bool isNRF24Available() {
                 NRFradio.setDataRate(RF24_2MBPS);
             }
             nrf24Initialized = true;
+            nrf_stop();
         }
     }
     return nrf24Initialized;
@@ -42,6 +43,11 @@ bool startBLEJammer(BLEJamMode mode, int param) {
     currentMode = mode;
     NRF24_MODE nrfMode = nrf_setMode();
     if (!CHECK_NRF_SPI(nrfMode)) return false;
+    if (!nrf_start(nrfMode)) return false;
+    NRFradio.setPALevel(RF24_PA_MAX);
+    NRFradio.setAddressWidth(3);
+    NRFradio.setPayloadSize(2);
+    NRFradio.setDataRate(RF24_2MBPS);
 
     switch (mode) {
         case BLE_JAM_ADV_CHANNELS:
@@ -127,7 +133,7 @@ void stopBLEJammer() {
     NRF24_MODE mode = nrf_setMode();
     if (CHECK_NRF_SPI(mode)) {
         NRFradio.stopConstCarrier();
-        NRFradio.powerDown(); // FIX: explicit power-down for clean shutdown
+        nrf_stop(); // Power down and return the shared bus to SD-card routing.
     }
     bleJammingActive = false;
     isHopping = false;

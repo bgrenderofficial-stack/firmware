@@ -251,7 +251,8 @@ bool initRfModule(String mode, float frequency) {
         }
 #endif
         SPIClass *ccSpi = acquireSPIBus(
-            bruceConfigPins.CC1101_bus.sck, bruceConfigPins.CC1101_bus.miso, bruceConfigPins.CC1101_bus.mosi
+            bruceConfigPins.CC1101_bus.sck, bruceConfigPins.CC1101_bus.miso, bruceConfigPins.CC1101_bus.mosi,
+            bruceConfigPins.CC1101_bus.cs
         );
         if (ccSpi) {
             ELECHOUSE_cc1101.setBeginEndLogic(false);
@@ -268,6 +269,7 @@ bool initRfModule(String mode, float frequency) {
         } else {
             displayError("CC1101 not found");
             Serial.println("cc1101 Connection Error");
+            if (sdcardMounted) setupSdCard();
             return false;
         }
 
@@ -366,6 +368,7 @@ void deinitRfModule() {
         digitalWrite(bruceConfigPins.CC1101_bus.cs, HIGH);
         ioExpander.turnPinOnOff(IO_EXP_CC_RX, LOW);
         ioExpander.turnPinOnOff(IO_EXP_CC_TX, LOW);
+        if (sdcardMounted) setupSdCard();
     } else digitalWrite(bruceConfigPins.rfTx, LED_OFF);
 }
 

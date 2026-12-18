@@ -584,17 +584,32 @@ bool checkAndRecoverSysI2CBus() {
 static gpio_num_t sharedSpiSck = GPIO_NUM_NC;
 static gpio_num_t sharedSpiMiso = GPIO_NUM_NC;
 static gpio_num_t sharedSpiMosi = GPIO_NUM_NC;
+static gpio_num_t sharedSpiCs = GPIO_NUM_NC;
 
-static SPIClass *acquireSharedSPI(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi) {
-    if (sharedSpiSck != sck || sharedSpiMiso != miso || sharedSpiMosi != mosi) {
+void releaseSPIBus() {
+    if (sharedSpiSck != GPIO_NUM_NC) AUX_SPI.end();
+    sharedSpiSck = GPIO_NUM_NC;
+    sharedSpiMiso = GPIO_NUM_NC;
+    sharedSpiMosi = GPIO_NUM_NC;
+    sharedSpiCs = GPIO_NUM_NC;
+}
+
+static SPIClass *acquireSharedSPI(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi, gpio_num_t cs) {
+    if (sharedSpiSck != sck || sharedSpiMiso != miso || sharedSpiMosi != mosi || sharedSpiCs != cs) {
         if (sharedSpiSck != GPIO_NUM_NC) AUX_SPI.end();
-        if (AUX_SPI.begin((int8_t)sck, (int8_t)miso, (int8_t)mosi)) {
+#ifdef USE_HSPI_PORT
+        // On boards where the display owns HSPI, SD and AUX_SPI share the remaining host.
+        // Release SD's instance before re-routing that host; setupSdCard() restores it later.
+        if (sdcardMounted) sdcardSPI.end();
+#endif
+        if (AUX_SPI.begin((int8_t)sck, (int8_t)miso, (int8_t)mosi, (int8_t)cs)) {
             // StickCPluses share SCK pins with SDCard, but not MISO and MOSI
             // AUX_SPI must be restarted every time we use it with every module in legacy mode
             // so if it doesn't conflict, save the variables to no reset the bus (T-HMI touch)
             if (!bruceConfigPins.SDCARD_bus.checkConflict(sck)) {
                 sharedSpiMiso = miso;
                 sharedSpiMosi = mosi;
+                sharedSpiCs = cs;
             }
             // save only `sharedSpiSck` to force `AUX_SPI.end();`
             sharedSpiSck = sck;
@@ -603,7 +618,7 @@ static SPIClass *acquireSharedSPI(gpio_num_t sck, gpio_num_t miso, gpio_num_t mo
     return &AUX_SPI;
 }
 
-SPIClass *acquireSPIBus(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi) {
+static SPIClass *acquireSPIBusInternal(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi, gpio_num_t cs) {
     if (sck == GPIO_NUM_NC || miso == GPIO_NUM_NC || mosi == GPIO_NUM_NC) return nullptr;
 
 #if TFT_MOSI > 0
@@ -620,5 +635,26 @@ SPIClass *acquireSPIBus(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi) {
 
     // Neither the display nor the SD card own these pins: fall back to the one remaining hardware
     // SPI controller, shared across every other peripheral one owner at a time.
-    return acquireSharedSPI(sck, miso, mosi);
+    return acquireSharedSPI(sck, miso, mosi, cs);
+}
+
+SPIClass *acquireSPIBus(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi) {
+    return acquireSPIBusInternal(sck, miso, mosi, GPIO_NUM_NC);
+}
+
+SPIClass *acquireSPIBus(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi, gpio_num_t cs) {
+    const gpio_num_t chipSelects[] = {
+        bruceConfigPins.SDCARD_bus.cs, bruceConfigPins.CC1101_bus.cs, bruceConfigPins.NRF24_bus.cs
+    };
+    for (gpio_num_t chipSelect : chipSelects) {
+        if (chipSelect < 0) continue;
+        pinMode(chipSelect, OUTPUT);
+        digitalWrite(chipSelect, HIGH);
+    }
+
+    if (cs >= 0) {
+        pinMode(cs, OUTPUT);
+        digitalWrite(cs, HIGH);
+    }
+    return acquireSPIBusInternal(sck, miso, mosi, cs);
 }

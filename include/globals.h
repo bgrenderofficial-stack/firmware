@@ -57,8 +57,8 @@ extern USBSerial USBserial;
 extern StartupApp startupApp;
 
 extern char timeStr[16];
-extern SPIClass sdcardSPI;
-extern SPIClass AUX_SPI;
+extern SPIClass sdcardSPI; // SD-card SPI instance; pin routing follows SDCARD_bus.
+extern SPIClass AUX_SPI;   // Shared auxiliary SPI instance, re-routed for active peripherals.
 extern bool clock_set;
 extern time_t localTime;
 extern struct tm *timeInfo;

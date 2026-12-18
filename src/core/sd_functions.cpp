@@ -56,8 +56,9 @@ bool setupSdCard(uint8_t maxFiles) {
         return false;
     }
 #endif
-    // avoid unnecessary remounting
+#ifdef USE_SD_MMC
     if (sdcardMounted) return true;
+#endif
     bool result = true;
 #ifdef USE_SD_MMC
     if (!SD.begin("/sdcard", true, false, BOARD_MAX_SDMMC_FREQ, maxFiles)) {
@@ -72,8 +73,26 @@ bool setupSdCard(uint8_t maxFiles) {
         // buildable on boards with a non-SPI (e.g. parallel) display, where that accessor doesn't
         // exist at all.
         SPIClass *bus = acquireSPIBus(
-            bruceConfigPins.SDCARD_bus.sck, bruceConfigPins.SDCARD_bus.miso, bruceConfigPins.SDCARD_bus.mosi
+            bruceConfigPins.SDCARD_bus.sck, bruceConfigPins.SDCARD_bus.miso, bruceConfigPins.SDCARD_bus.mosi,
+            bruceConfigPins.SDCARD_bus.cs
         );
+        if (sdcardMounted) {
+            if (bus == &sdcardSPI) {
+                releaseSPIBus();
+                sdcardSPI.end();
+                if (!sdcardSPI.begin(
+                        (int8_t)bruceConfigPins.SDCARD_bus.sck,
+                        (int8_t)bruceConfigPins.SDCARD_bus.miso,
+                        (int8_t)bruceConfigPins.SDCARD_bus.mosi,
+                        (int8_t)bruceConfigPins.SDCARD_bus.cs
+                    )) {
+                    Serial.println("Failed restoring SD card SPI routing");
+                    sdcardMounted = false;
+                    return false;
+                }
+            }
+            return true;
+        }
         if (bus != nullptr && bus != &sdcardSPI) {
             Serial.println("SDCard in the same Bus as TFT, using TFT SPI instance");
             if (!SD.begin(bruceConfigPins.SDCARD_bus.cs, *bus, 4000000UL, "/sd", maxFiles)) {
@@ -82,6 +101,7 @@ bool setupSdCard(uint8_t maxFiles) {
             }
         } else {
             // SDCard on a dedicated bus: it's the anchor/owner of sdcardSPI, so start it here.
+            releaseSPIBus();
             if (!sdcardSPI.begin(
                     (int8_t)bruceConfigPins.SDCARD_bus.sck,
                     (int8_t)bruceConfigPins.SDCARD_bus.miso,

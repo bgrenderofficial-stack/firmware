@@ -147,8 +147,7 @@ void nrf_spectrum() {
         vTaskDelay(pdMS_TO_TICKS(1));
     }
 
-    NRFradio.stopListening();
-    NRFradio.powerDown();
+    nrf_stop();
     free(env);
     free(envPeak);
     plot.end();

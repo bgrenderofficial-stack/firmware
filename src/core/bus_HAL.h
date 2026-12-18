@@ -167,3 +167,10 @@ bool trylockSysI2CBus();
 // bus only when the requested pins differ from whoever last used it). Returns nullptr if sck,
 // miso or mosi is unset, or if the pins matched the display's bus but the board is headless.
 SPIClass *acquireSPIBus(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi);
+
+// Deselects the SD card and both radio modules before changing the shared SPI
+// routing, then acquires the bus for the selected module.
+SPIClass *acquireSPIBus(gpio_num_t sck, gpio_num_t miso, gpio_num_t mosi, gpio_num_t cs);
+
+// Stops the shared auxiliary bus and invalidates its cached pin routing.
+void releaseSPIBus();
