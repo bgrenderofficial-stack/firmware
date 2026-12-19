@@ -7,14 +7,14 @@ static DeviceButtons buttonsCfg() {
 }
 
 void _early_setup_gpio() {
-    pinMode(46, OUTPUT);
-    digitalWrite(46, HIGH); // SD card CS
-    pinMode(10, OUTPUT);
-    digitalWrite(10, HIGH); // CC1101 CS
-    pinMode(14, OUTPUT);
-    digitalWrite(14, HIGH); // NRF24L01 CS
-    pinMode(7, OUTPUT);
-    digitalWrite(7, LOW); // NRF24L01 CE
+    pinMode(SDCARD_CS, OUTPUT);
+    digitalWrite(SDCARD_CS, HIGH);
+    pinMode(CC1101_CS, OUTPUT);
+    digitalWrite(CC1101_CS, HIGH);
+    pinMode(NRF24_CS, OUTPUT);
+    digitalWrite(NRF24_CS, HIGH);
+    pinMode(NRF24_CE, OUTPUT);
+    digitalWrite(NRF24_CE, LOW);
 }
 
 /***************************************************************************************
@@ -33,21 +33,21 @@ void _setup_gpio() {
     bruceConfigPins.gps_bus = {(gpio_num_t)44, (gpio_num_t)43};    // rx, tx
     bruceConfigPins.badusb_bus = {(gpio_num_t)44, (gpio_num_t)43}; // rx, tx (CH9329)
 
-    // Keep the generic SPI bus clear of the dedicated CC1101 and NRF24L01 buses.
-    bruceConfigPins.outer_bus = {
-        (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, GPIO_NUM_NC
-    }; // sck,miso,mosi,cs
-    bruceConfigPins.PN532_bus = {
-        (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, GPIO_NUM_NC
-    }; // sck,miso,mosi,cs
     bruceConfigPins.SDCARD_bus = {
-        (gpio_num_t)12, (gpio_num_t)13, (gpio_num_t)11, (gpio_num_t)46
+        (gpio_num_t)SDCARD_SCK, (gpio_num_t)SDCARD_MISO, (gpio_num_t)SDCARD_MOSI, (gpio_num_t)SDCARD_CS
     }; // sck,miso,mosi,cs
+    // Generic SPI and PN532 share the SD card's SPI route.
+    bruceConfigPins.outer_bus = bruceConfigPins.SDCARD_bus;
+    bruceConfigPins.outer_bus.cs = GPIO_NUM_NC;
+    bruceConfigPins.PN532_bus = bruceConfigPins.SDCARD_bus;
+    bruceConfigPins.PN532_bus.cs = GPIO_NUM_NC;
     bruceConfigPins.CC1101_bus = {
-        (gpio_num_t)19, (gpio_num_t)47, (gpio_num_t)38, (gpio_num_t)10, (gpio_num_t)9, GPIO_NUM_NC
+        (gpio_num_t)CC1101_SCK, (gpio_num_t)CC1101_MISO, (gpio_num_t)CC1101_MOSI, (gpio_num_t)CC1101_CS,
+        (gpio_num_t)CC1101_IO0, GPIO_NUM_NC
     }; // sck,miso,mosi,cs,gdo0,gdo2
     bruceConfigPins.NRF24_bus = {
-        (gpio_num_t)42, (gpio_num_t)40, (gpio_num_t)41, (gpio_num_t)14, (gpio_num_t)7
+        (gpio_num_t)NRF24_SCK, (gpio_num_t)NRF24_MISO, (gpio_num_t)NRF24_MOSI, (gpio_num_t)NRF24_CS,
+        (gpio_num_t)NRF24_CE
     }; // sck,miso,mosi,cs,ce
 
     hal_buttons_init(buttonsCfg(), 2);
