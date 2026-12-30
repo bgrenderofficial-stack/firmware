@@ -9,7 +9,12 @@
 #include <globals.h>
 #define BORDER_OFFSET_FROM_SCREEN_EDGE 5
 #define BORDER_PAD_X (LW * FP + 4)
+#if defined(ST7735_DRIVER) && TFT_WIDTH == 80 && TFT_HEIGHT == 160
+#define COMPACT_TFT_160X80 1
+#define STATUS_BAR_HEIGHT 18
+#else
 #define STATUS_BAR_HEIGHT (LH * FM + 14)
+#endif
 #define BORDER_PAD_Y (STATUS_BAR_HEIGHT - 2)
 #define MENU_TYPE_MAIN 0
 #define MENU_TYPE_SUBMENU 1

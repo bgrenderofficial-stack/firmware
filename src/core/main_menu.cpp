@@ -117,9 +117,13 @@ void MainMenu::drawCarousel(int index) {
     const int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE;
     const int centerX = tftWidth / 2;
     const int slotSpacing = tftWidth / 3;
-    const int centerFrameBox = min(66, (int)(tftWidth * 0.275f));
-    const int sideFrameBox = min(38, (int)(tftWidth * 0.16f));
-    const int labelHeight = LH * FM + 8;
+    const bool compactDisplay = tftWidth <= 160 && tftHeight <= 100;
+    const int centerFrameBox = compactDisplay ? min(36, (int)(tftWidth * 0.225f))
+                                              : min(66, (int)(tftWidth * 0.275f));
+    const int sideFrameBox = compactDisplay ? min(24, (int)(tftWidth * 0.15f))
+                                            : min(38, (int)(tftWidth * 0.16f));
+    const int labelTextSize = compactDisplay ? FP : FM;
+    const int labelHeight = compactDisplay ? LH * FP + 2 : LH * FM + 8;
     const int centerY = contentTop + (contentBottom - contentTop - labelHeight) / 2;
 
     auto drawFrame = [&](float progress) {
@@ -134,7 +138,8 @@ void MainMenu::drawCarousel(int index) {
             float distance = position < 0 ? -position : position;
             float scaleProgress = min(distance, 1.0f);
             int frameBox = centerFrameBox - (int)((centerFrameBox - sideFrameBox) * scaleProgress);
-            int iconBox = max(1, frameBox - (distance < 0.5f ? 6 : 10));
+            int iconInset = compactDisplay ? 4 : (distance < 0.5f ? 6 : 10);
+            int iconBox = max(1, frameBox - iconInset);
             int x = centerX + (int)(position * slotSpacing);
             int y = centerY;
             uint16_t color = distance < 0.5f ? bruceConfig.priColor : bruceConfig.secColor;
@@ -157,19 +162,23 @@ void MainMenu::drawCarousel(int index) {
 
             if (slot == 0 && progress >= 1.0f) {
                 int labelWidth = min(tftWidth - 2 * BORDER_PAD_X, 160);
-                int labelY = y + centerFrameBox / 2 + 14;
+                int labelY = y + centerFrameBox / 2 + (compactDisplay ? 4 : 14);
                 uint16_t labelBg = dimColor50(bruceConfig.priColor);
                 tft.fillRoundRect(centerX - labelWidth / 2, labelY, labelWidth, labelHeight, 4, labelBg);
                 tft.drawRoundRect(
                     centerX - labelWidth / 2, labelY, labelWidth, labelHeight, 4, bruceConfig.priColor
                 );
-                tft.setTextSize(FM);
+                tft.setTextSize(labelTextSize);
                 tft.setTextColor(bruceConfig.priColor, labelBg);
-                int maxChars = (labelWidth - 8) / (LW * FM);
+                int maxChars = (labelWidth - 8) / (LW * labelTextSize);
+                String label = options[index].label;
+                if (static_cast<int>(label.length()) > maxChars) {
+                    label = maxChars > 3 ? label.substring(0, maxChars - 3) + "..." : label.substring(0, maxChars);
+                }
                 tft.drawCentreString(
-                    options[index].label.substring(0, maxChars),
+                    label,
                     centerX,
-                    labelY + (labelHeight - LH * FM) / 2,
+                    labelY + (labelHeight - LH * labelTextSize) / 2,
                     SMOOTH_FONT
                 );
             }

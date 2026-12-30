@@ -1200,7 +1200,6 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
 
         int contentTop = STATUS_BAR_HEIGHT + LH * FP + 4;
         int contentBottom = tftHeight - BORDER_OFFSET_FROM_SCREEN_EDGE - 1;
-        int middle = tftHeight / 2;
         tft.fillRect(
             BORDER_OFFSET_FROM_SCREEN_EDGE + 1,
             contentTop,
@@ -1209,6 +1208,10 @@ void drawSubmenu(int index, std::vector<Option> &options, const char *title, int
             bruceConfig.bgColor
         );
 
+        int middle = tftHeight / 2;
+#if defined(COMPACT_TFT_160X80)
+        middle = (contentTop + contentBottom) / 2;
+#endif
         int rowPitch = max(1, (contentBottom - contentTop) / 3);
         for (int slot = -1; slot <= 1; slot++) {
             int idx = (index + slot + menuSize) % menuSize;
@@ -1346,6 +1349,11 @@ void updateThemeLed() {
 
 void drawStatusBar() {
     if (bruceConfig.theme.border) {
+#if defined(COMPACT_TFT_160X80)
+        const int separatorY = STATUS_BAR_HEIGHT - 1;
+#else
+        const int separatorY = STATUS_BAR_HEIGHT - 5;
+#endif
         tft.drawRoundRect(
             BORDER_OFFSET_FROM_SCREEN_EDGE,
             BORDER_OFFSET_FROM_SCREEN_EDGE,
@@ -1356,9 +1364,9 @@ void drawStatusBar() {
         );
         tft.drawLine(
             BORDER_OFFSET_FROM_SCREEN_EDGE,
-            STATUS_BAR_HEIGHT - 5,
+            separatorY,
             tftWidth - BORDER_OFFSET_FROM_SCREEN_EDGE - 1,
-            STATUS_BAR_HEIGHT - 5,
+            separatorY,
             bruceConfig.priColor
         );
     }
@@ -1366,17 +1374,22 @@ void drawStatusBar() {
     const uint16_t badgeBg = dimColor50(bruceConfig.priColor);
     const int brandBadgeW = 10 * LW * FP + 4;
     const int brandBadgeH = LH * FP + 4;
-    tft.fillRoundRect(BORDER_PAD_X, BORDER_PAD_X, brandBadgeW, brandBadgeH, 3, badgeBg);
+#if defined(COMPACT_TFT_160X80)
+    const int statusTop = BORDER_OFFSET_FROM_SCREEN_EDGE;
+#else
+    const int statusTop = BORDER_PAD_X;
+#endif
+    tft.fillRoundRect(BORDER_PAD_X, statusTop, brandBadgeW, brandBadgeH, 3, badgeBg);
     tft.setTextSize(FP);
     tft.setTextColor(bruceConfig.priColor, badgeBg);
     tft.drawCentreString(
-        "Radz Stecu", BORDER_PAD_X + brandBadgeW / 2, BORDER_PAD_X + 2, SMOOTH_FONT
+        "Radz Stecu", BORDER_PAD_X + brandBadgeW / 2, statusTop + 2, SMOOTH_FONT
     );
 
     const int clockTextW = 12 * LW * FP;
     const int clockRight = tftWidth - BORDER_PAD_X;
     const int clockX = clockRight - clockTextW;
-    tft.fillRect(clockX, BORDER_PAD_X, clockTextW, LH * FP, bruceConfig.bgColor);
+    tft.fillRect(clockX, statusTop, clockTextW, LH * FP, bruceConfig.bgColor);
     if (clock_set) {
 #if defined(HAS_RTC)
         updateTimeStr(_rtc.getTimeStruct());
@@ -1385,7 +1398,7 @@ void drawStatusBar() {
 #endif
         tft.setTextSize(FP);
         tft.setTextColor(bruceConfig.priColor, bruceConfig.bgColor);
-        tft.drawRightString(timeStr, clockRight, BORDER_PAD_X + 2, SMOOTH_FONT);
+        tft.drawRightString(timeStr, clockRight, statusTop + 2, SMOOTH_FONT);
     }
 
     int iconCount = 0;
@@ -1406,7 +1419,7 @@ void drawStatusBar() {
     if (showBLE) iconCount++;
     if (showWG) iconCount++;
 
-    if (iconCount > 0) {
+    if (iconCount > 0 && tftHeight > 100) {
         // Icon glyphs are fixed-size bitmaps (not text), so they don't scale with FP/FM/FG;
         // only their position within the status bar is kept relative.
         const int IW = 16;
